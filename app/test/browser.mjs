@@ -359,11 +359,11 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
   await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
 
   /* C5 · every main screen has one heading and a way back: a tab's page has the five tabs
-     (Today among them), a screen below a tab has the frame's one close (26 Dec 2026) */
+     (Today among them), a screen below a tab has the frame's one close, or a game's own X (26 Dec 2026) */
   const dead = [];
   for (const r of ['#/today', '#/review', '#/explore', '#/progress', '#/town', '#/learn', '#/money', '#/play', '#/shop', '#/collection', '#/medals', '#/me', '#/mistakes', '#/words', '#/store', '#/market40']) {
     await go(r);
-    const v = await page.evaluate(() => ({ h1: document.querySelectorAll('main h1').length, back: [...document.querySelectorAll('.n5-tab[href="#/today"], .n5-focus .n5-x')].some((t) => t.offsetParent) }));
+    const v = await page.evaluate(() => ({ h1: document.querySelectorAll('main h1').length, back: [...document.querySelectorAll('.n5-tab[href="#/today"], .n5-focus .n5-x, .n5-focus .gk-x')].some((t) => t.offsetParent) }));
     if (v.h1 !== 1 || !v.back) dead.push(r + ' ' + JSON.stringify(v));
   }
   ok(`${label}: every screen has one heading and a way back`, !dead.length, dead.slice(0, 3).join(' | '));
