@@ -356,9 +356,9 @@ export function introView(id) {
     ${top({ title: '', exitAct: 'gback', exitLabel: 'Back to Play' })}
     <section class="gk-start" aria-labelledby="gi-h">
       <div class="gintro" data-look="${lookOf(id)}">
+        <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
         <h1 id="gi-h" class="gk-big">${esc(g.name)}</h1>
         ${(c.bests || {})[id] != null && id !== 'sc' ? `<p class="gk-under">Your best: <b class="tabnum">${c.bests[id]}</b> · beat it, or try another level</p>` : ''}
-        <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
         <ol>${how.map((h, i) => `<li><span class="k">${i + 1}</span><span>${esc(h)}</span></li>`).join('')}</ol>
       </div>
       ${tiers ? `<div class="card gilevel">
@@ -380,7 +380,8 @@ on('gTier', (arg) => {
 /* and by keyboard on the title card: 1 2 3 pick a level (Enter on Start begins) */
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('keydown', (e) => {
-    if (!R.gameIntro || R.game || R.overlay || e.defaultPrevented) return;
+    /* only while the title card is ON the screen: a stale R.gameIntro (left by a route elsewhere) must not eat a key */
+    if (!R.gameIntro || R.game || R.overlay || e.defaultPrevented || !document.querySelector('.gintro-stage')) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
     if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); const id = R.gameIntro; R.gameIntro = null; startGame(id); R.render(); return; }
     if (e.key === 'Escape') { e.preventDefault(); R.gameIntro = null; R.render(); return; }
@@ -434,6 +435,8 @@ const trainKit = (id, label) => ({ tier: curTier, K, hud, endCard, tierChip, end
   practised: (text) => { curPractised = text; },
   /* a game of several tables keeps a best for each (Smart Choices: 'sc:nw', 'sc:ss', 'sc:bb') */
   bestKey: (k) => { curBestKey = k; }, bestOf: (k) => { const b = (K().bests || {})[k]; return b == null ? null : b; },
+  /* the round's best is kept the moment it finishes, not when its card is drawn */
+  recordBest: (k, n) => { curBestKey = k; bestOf(k, String(n)); if (R.s) sim.save(R.s); },
   finish: (run) => roundEnd(id, run, label) });
 export function quitGame() { if (R.game && R.game.stop) R.game.stop(); R.game = null; lastGoals = null; lastOffer = null; }
 /* the level chip every game's HUD carries */
@@ -718,7 +721,9 @@ function marketCup(seed) {
       return `<div class="stack">
         ${hud([tierChip(), `cash ${cash()}%`], { title: `Week ${st.round + 1} of ${ROUNDS}`, prog: [st.round, ROUNDS, `Week ${st.round + 1} of ${ROUNDS}`], pill: st.me, pillLabel: 'yours' })}
         <div class="stage cupstage">
-          ${lw ? `<div class="gk-panel cuplast" role="status"><b>Week ${st.round}:</b> ${lw.gain >= 0 ? `your money grew by ${lw.gain}` : `your money fell by ${-lw.gain}`}. ${lw.spread >= 4 ? 'You were spread across the whole town.' : lw.spread ? `Spread across ${lw.spread} of 4 — a fall in one shop hits harder.` : 'All in one place, or in cash.'}</div>`
+          ${lw ? `<div class="gk-panel cuplast" role="status"><b>Week ${st.round}:</b> ${lw.gain >= 0 ? `your money grew by ${lw.gain}` : `your money fell by ${-lw.gain}`}. ${lw.spread >= 4
+              ? (lw.gain < 0 ? 'Spread across the whole town, so no one shop\'s bad week could sink you — that was the market, not your choice.' : 'You were spread across the whole town.')
+              : lw.spread ? `Spread across ${lw.spread} of 4 — a fall in one shop hits harder.` : 'All in one place, or in cash.'}</div>`
             : '<p class="small muted">Split 100% across what you fancy. What you leave in cash is safe and grows by nothing.</p>'}
           <div class="alloc">
             ${ASSETS.map((a, i) => `<div class="alrow ${i === st.sel ? 'sel' : ''}" data-act="mcSel" data-arg="${a.id}" role="button" tabindex="0">
@@ -1720,7 +1725,7 @@ function changeRush(seed = playSeed()) {
     act(n, arg) { if (n === 'crLane') { st.lane = clamp(+arg, 0, LANES - 1); lanes(); } },
     view() {
       if (st.done) return `<div class="stack">${hud([tierChip()])}
-        ${endCard(st.round > 4 ? '🏅' : '🪙', st.exact + ' exact', 'Score ' + st.score + ' · par ' + knobs('cr').par + ' on ' + TIER_NAME[curTier] + '.', st.won,
+        ${endCard(st.round > 4 ? '🏅' : '🪙', st.exact + ' exact', `Score ${st.score}${st.overpays ? ` · overpaid ${st.overpays} time${st.overpays === 1 ? '' : 's'}` : ' · never overpaid'} — a good round on ${TIER_NAME[curTier]} scores ${knobs('cr').par}.`, st.won,
           'Overpaying is the one that costs you. A shop will take too much money all day long and never mention it.', 'mags')}</div>`;
       return `<div class="stack">
         ${hud([tierChip(), `Tries <b id="crLives">${Math.max(0, st.lives)}</b>`, `<span id="crTime">${Math.max(0, Math.ceil((LEN - st.t) / 1000))}</span>s`], { title: `Need <b id="crNeed">${M(st.target)}</b>`, pill: `<span id="crGot">${M(st.got)}</span>`, pillLabel: 'got' })}
@@ -1796,6 +1801,10 @@ function marketStorm(seed = playSeed()) {
     if (!sold && st.score.kept) sim.badge(K(), 'held-the-storm');
     st.won = roundEnd('st', { points: st.score.points, kept: st.score.kept, read: st.score.read, whyOk: st.score.whyOk,
       sold, stops: def.stops, maxPanic: st.maxPanic, calms: st.calms }, 'Market Storm');
+    /* the storms you have ridden, and in how many you kept to your plan: a count of decisions, never a run */
+    const c = K(); if (!c.storms || typeof c.storms !== 'object') c.storms = { n: 0, kept: 0, stops: 0, read: 0 };
+    c.storms.n++; if (st.score.kept) c.storms.kept++; if (def.stops) { c.storms.stops++; if (st.score.read) c.storms.read++; }
+    st.rec = Object.assign({}, c.storms);
     if (st.score.kept) sfx.level(); else sfx.bad();
     R.render();
   };
@@ -1921,7 +1930,8 @@ function marketStorm(seed = playSeed()) {
         return `<div class="stack">${hud([tierChip()], { title: 'Storm over' })}
           ${arcEnd({ won: st.won, head: s.kept ? 'You kept to your plan' : 'You broke your plan', big: s.points, of: `of ${STORM_PAR}`, bestN: s.points,
             sub: `${def.stops ? `${esc(co.name)} really did stop making money in this one.` : `${esc(co.name)} was fine all along: the storm was the market's mood.`} Your rule: <b>${esc(ruleW ? ruleW.short : '')}</b>.`,
-            body: `<div class="goals stscore"><div class="eyebrow">What was scored · your decisions</div><ul>
+            body: `${st.rec && st.rec.n > 1 ? `<p class="small cuptrend strec">Storms you have ridden: <b class="tabnum">${st.rec.n}</b> · your plan kept in <b class="tabnum">${st.rec.kept}</b>${st.rec.stops ? ` · the company really stopped in ${st.rec.stops}, and you read it in ${st.rec.read}` : ''}.</p>` : ''}
+            <div class="goals stscore"><div class="eyebrow">What was scored · your decisions</div><ul>
               ${mark(s.kept, keptLine, keptLine)}${mark(s.read, readLine, readLine)}
               ${mark(s.whyOk, 'Why you bought came off the card.', 'Why you bought was not on the card: the price and the crowd are not reasons the business gives.')}</ul></div>
             <div class="gk-panel stmoney">

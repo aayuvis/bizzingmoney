@@ -110,21 +110,22 @@ export function payPill(text, quiet = false) { return `<span class="gk-pay${quie
 /* ── THE LOOK ─────────────────────────────────────────────────────────────────────────────
    The stage is the whole screen: one colour, a honeycomb drawn tone on tone, a lighter disc
    behind the middle. The app's tokens are set again inside it, so a game's CSS follows. */
-const COMB = (o) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='69.28' height='120'%3E%3Cpath d='M34.64 0L69.28 20V60L34.64 80L0 60V20ZM34.64 80V120' fill='none' stroke='%23fff' stroke-width='2.4' stroke-opacity='${o}'/%3E%3C/svg%3E")`;
+/* the honeycomb is a file (public/kit/), never a picture inside a script (FAMILY-STANDARD §11) */
+const COMB = (o) => `url("./kit/${o === 'dusk' ? 'comb-dusk' : 'comb'}.svg")`;
 const looksCss = () => Object.entries(LOOKS).map(([k, l]) =>
   `.gk[data-look="${k}"],.gk-tile[data-look="${k}"]{--g:${l.day[0]};--g2:${l.day[1]}}html[data-bz-dark] .gk[data-look="${k}"],html[data-bz-dark] .gk-tile[data-look="${k}"]{--g:${l.dusk[0]};--g2:${l.dusk[1]}}`).join('\n');
 export const KIT_CSS = `
 .gk{--key-ink:#14161A;--gi:#14161A;--btn:#14161A;--btn-t:#FFFDF8;--block:#FFFDF8;--edge:rgba(20,22,26,.2);--soft:rgba(20,22,26,.12);--ok:#8BE04E;--bad:#B3261E;--fix-tint:#FFE4DF;
   --k1:#FFC233;--k2:#FF8FB1;--k3:#9DB8FF;--k4:#C6F065;--k5:#FFB07A;--k6:#C9A7FF;--gut:clamp(12px,3.4vw,28px);
   --ink:#14161A;--muted:#50555F;--paper:#FFFDF8;--surface:#FFFDF8;--surface2:#F4F1EA;--tint:#F0ECE2;--line:#E2DDD1;--line-soft:#ECE7DC;
-  --action:#14161A;--action-hi:#14161A;--action-ink:#FFFDF8;--action-tint:#F0ECE2;--comb:${COMB('.2')};
+  --action:#14161A;--action-hi:#14161A;--action-ink:#FFFDF8;--action-tint:#F0ECE2;--comb:${COMB('day')};
   position:fixed;inset:0;z-index:75;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   background:var(--comb) 50% 0,radial-gradient(circle at 50% 46%,var(--g2) 0 min(46vw,38vh),transparent calc(min(46vw,38vh) + 1px)),var(--g);
   color:var(--gi);font-family:var(--ui);text-shadow:none}
 .gk *{text-shadow:none}
 html[data-bz-dark] .gk{--gi:#F7F5EF;--btn:#FFC233;--btn-t:#14161A;--block:#1D2127;--edge:rgba(0,0,0,.42);--soft:rgba(255,255,255,.14);--ok:#8FE388;--bad:#FF9A8F;--fix-tint:#4A2320;
   --ink:#F7F5EF;--muted:#B9BEC8;--paper:#1D2127;--surface:#1D2127;--surface2:#282D35;--tint:#2F353E;--line:#3A414B;--line-soft:#30363F;
-  --action:#FFC233;--action-hi:#FFC233;--action-ink:#14161A;--action-tint:#2F353E;--comb:${COMB('.055')}}
+  --action:#FFC233;--action-hi:#FFC233;--action-ink:#14161A;--action-tint:#2F353E;--comb:${COMB('dusk')}}
 ${looksCss()}
 html.gk-on{overflow:hidden}
 html.gk-on body{overflow:hidden}
@@ -156,6 +157,8 @@ html[data-bz-dark] .gk-pill{background:var(--soft);color:var(--gi)}
 /* a block: solid, a thick lower edge, no outline, no glass */
 .gk .gcard,.gk .card,.gk .gk-panel{background:var(--block);color:var(--ink);border:0;border-radius:24px;box-shadow:0 6px 0 var(--edge);-webkit-backdrop-filter:none;backdrop-filter:none}
 .gk .gcard{padding:18px 16px}
+/* a card re-drawn every tick (Save or Borrow?'s weeks) is dealt once, never re-dealt */
+.gk .gcard.still{animation:none}
 .gk .gk-panel{padding:14px 16px}
 .gk .stage > .small.muted,.gk .stage > p.small,.gk .hint,.gk .stage > .muted{color:var(--gi);text-shadow:none;background:none;opacity:.88;font-weight:700}
 .gk .hint{align-self:center;padding:0;font-size:13px;text-align:center}
@@ -209,7 +212,8 @@ html[data-bz-dark] .gk .gintro::before{content:none}
 .gk-start ol li .k{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font:900 15px/1 var(--ui);color:#14161A;background:var(--k1)}
 .gk-start ol li:nth-child(2) .k{background:var(--k2)}.gk-start ol li:nth-child(3) .k{background:var(--k3)}
 .gk-start .gilevel{width:min(100%,560px);text-align:left;padding:14px 16px}
-.gk-start .gk-btn{width:min(100%,560px)}
+.gk-start .gk-btn{width:min(100%,560px);position:sticky;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:3;box-shadow:0 0 0 6px var(--g)}
+.gk-start .gk-big{margin-top:-4px}
 .gk .tierpick{background:var(--tint)}.gk .tierbtn{color:var(--ink)}
 .gk .tierbtn.on{background:var(--block);box-shadow:inset 0 0 0 3px var(--ink)}
 .gk .goals li{background:var(--surface2);border:0}

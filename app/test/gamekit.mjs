@@ -107,5 +107,53 @@ console.log('\nThe games\' one kit · gamekit.js\n' + '─'.repeat(56));
   ok('every start page has its three lines of how and ONE dark button, Start, that says Enter', !bad.length, bad.join(','));
 }
 
+/* ── the review's fixes, each held on the game (26 Dec 2026) ── */
+{
+  /* the Month Planner shows the month's bills in order — names and amounts, never which are needs */
+  fresh(); AR.startGame('mp', 9, 'standard'); const g = R.game, L = g.ledger;
+  const v0 = g.view(), chips = (v0.match(/<span class="mpq [a-z]+" role="listitem">/g) || []).length;
+  const names = L.queue.every((b) => v0.includes(b.n));
+  if (g.st.step === 'yearly') { for (const ch of String(g.st.round.yearly.want)) g.act('mpKey', ch); g.act('mpCheck'); g.act('mpCheck'); }
+  g.act('mpPay'); const v1 = g.view();
+  ok('the Month Planner shows the whole month\'s bills in order, the one in front of you marked, what is paid ticked', chips === L.queue.length && names && /class="mpq now"/.test(v0) && /class="mpq paid"/.test(v1),
+    `${chips} of ${L.queue.length}`);
+  ok('…and never says which bill is a need (that is the decision)', !/\b(need|want)\b/i.test((v0.match(/<div class="mpqueue"[\s\S]*?<\/div>/) || [''])[0]));
+  AR.quitGame();
+}
+{
+  /* the stall's plan: the pill is what the plan LEAVES in the box on market morning, and it moves as you buy */
+  fresh(); const { stallGame } = await import('../src/stall.js'); const SS = await import('../src/stallsim.js');
+  AR.startGame('so', 5, 'standard'); await new Promise((r) => setTimeout(r, 30)); const g = R.game; g.act('soGoal', 'cart');
+  const pill = () => (g.view().match(/class="gk-pill"[^>]*><b class="tabnum"><span class="[^"]*">([^<]+)<\/span>/) || [])[1];
+  const p0 = pill(), after0 = SS.planSummary(g.season).after;
+  const id = SS.level(g.season).products[0]; g.act('soBuy', id + ':1'); g.act('soBuy', id + ':1');
+  const p1 = pill(), after1 = SS.planSummary(g.season).after;
+  const F2 = await import('../src/fmt.js');
+  ok('Stall of My Own: the plan\'s pill is what it leaves in the box on market morning, and it moves as you buy', p0 === F2.stallMoney(after0) && p1 === F2.stallMoney(after1) && after1 < after0 && /so-dock/.test(g.view()), `${p0} → ${p1}`);
+  AR.quitGame();
+}
+{
+  /* the Cup says what each week did, and draws how spread out you are */
+  fresh(); AR.startGame('mc', 4, 'standard'); const g = R.game;
+  ['basket:10', 'basket:10', 'grain:10', 'grain:10'].forEach((a) => g.act('mcAdj', a)); const v0 = g.view(); g.act('mcNext'); const v1 = g.view();
+  ok('the Market Cup says what last week did to your money and to each company, and how spread you were', !/class="gk-panel cuplast"/.test(v0) && /class="gk-panel cuplast" role="status"><b>Week 1:<\/b>/.test(v1) && (v1.match(/class="cupmv (up|down)"/g) || []).length === 4
+    && /aria-label="Spread out: 4 of 4"/.test(v1));
+  AR.quitGame();
+}
+{
+  /* Market Storm keeps a count of storms ridden and plans kept — a count, never a run */
+  fresh(); const { storm } = await import('./_bots.mjs');
+  storm(3, 'plan'); AR.quitGame(); const g = storm(4, 'plan'); const v = g.view();
+  ok('Market Storm counts the storms you have ridden and the plans you kept, and says so on the card', R.s.kids[0].storms.n === 2 && /Storms you have ridden: <b class="tabnum">2<\/b>/.test(v));
+  AR.quitGame();
+}
+{
+  /* Smart Choices keeps a best for each table, and the pick screen shows it */
+  fresh(); play('sc', 3, 'standard', 'best', { mode: 'ss' }); AR.quitGame();
+  AR.startGame('sc', 4, 'standard'); const v = R.game.view(); const k = R.s.kids[0];
+  ok('Smart Choices keeps a best for each table and shows it on the pick screen', (k.bests || {})['sc:ss'] > 0 && (k.bests || {})['sc:nw'] == null && /class="small scbest">Your best: <b class="tabnum">\d+/.test(v) && (v.match(/scbest/g) || []).length === 1);
+  AR.quitGame();
+}
+
 console.log('─'.repeat(56) + `\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

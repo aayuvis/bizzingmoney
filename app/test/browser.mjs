@@ -1390,11 +1390,14 @@ async function gameChecks() {
     const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
     const lum = (c) => { const v = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
     const cs = getComputedStyle(el), fg = rgb(cs.color), bg = rgb(cs.backgroundColor);
-    /* the painting behind can be anything from black to white: the sentence must read over both,
-       which only its own paper can promise */
+    /* ported (26 Dec 2026, the games' one look): behind the sentence is no longer a painting that can be
+       anything from black to white, but the game's own solid ground — its colour, and the lighter disc
+       in the middle of it. The sentence must read over both (its own paper, if it has one, over both). */
+    const gk = el.closest('.gk'), hex = (h) => [1, 3, 5].map((i) => parseInt(h.trim().slice(i, i + 2), 16));
+    const grounds = gk ? [hex(getComputedStyle(gk).getPropertyValue('--g')), hex(getComputedStyle(gk).getPropertyValue('--g2'))] : [[0, 0, 0], [255, 255, 255]];
     const a = bg[3] == null ? (bg.length >= 3 ? 1 : 0) : bg[3];
     const cr = (under) => { const b = (bg.length >= 3 ? bg : [0, 0, 0]).slice(0, 3).map((x, i) => x * a + under[i] * (1 - a)); const L1 = lum(fg), L2 = lum(b); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05); };
-    return +Math.min(cr([0, 0, 0]), cr([255, 255, 255])).toFixed(2);
+    return +Math.min(...grounds.map(cr)).toFixed(2);
   });
   res.stEnd = await endContrast();
   await p.evaluate(() => window.BZF.fire('gquit')); await p.evaluate(() => window.BZF.fire('closeOv'));
@@ -1464,8 +1467,9 @@ async function sbChecks(label, scheme) {
   await shot('0-intro');
   await p.tap('[data-act="gbegin"]'); await p.waitForSelector('.sbstage .sbpad');
   await p.waitForTimeout(300);
-  const paint = await p.evaluate(() => { const b = getComputedStyle(document.querySelector('.sbstage'), '::before'); return /url\(/.test(b.backgroundImage) && !!document.querySelector('.sbbank').naturalWidth; });
-  ok(`${label}: the stage is Clocktower Square, with the Bank drawn on the goal`, paint);
+  /* ported (26 Dec 2026): the stage is the game's look (the piggy bank on its green), with the Bank drawn on the goal */
+  const paint = await p.evaluate(() => { const g = document.querySelector('.gplay.gk'); return !!g && g.dataset.look === 'sb' && /piggy/.test(getComputedStyle(g).getPropertyValue('--hero')) && !!document.querySelector('.sbbank').naturalWidth; });
+  ok(`${label}: the stage is the Bank's game in its look — its colour, its character — with the Bank drawn on the goal`, paint);
   await shot('1-predict', '.sbask');
   /* a miss holds, with the sum */
   let s = await st();

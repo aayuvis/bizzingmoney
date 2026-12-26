@@ -224,8 +224,8 @@ function viewPick(g) {
   return `<div class="stack">
     ${leave({ title: '' })}
     <section class="gk-start">
-      <h1 class="m40title gk-big">The Market Game</h1>
       <div class="gk-herobox" aria-hidden="true">${heroImg('m40')}</div>
+      <h1 class="m40title gk-big">The Market Game</h1>
       <section class="card m40how" aria-labelledby="m40how-h">
         <div class="eyebrow" id="m40how-h">How to play</div>
         <ol>${HOWTO.map(([h, t], i) => `<li><span class="k">${i + 1}</span><span><b>${esc(h)}.</b> ${esc(t)}</span></li>`).join('')}</ol>

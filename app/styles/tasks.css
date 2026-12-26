@@ -412,6 +412,9 @@ html[data-bz-dark] .town.more-right::after{background:linear-gradient(90deg,tran
 .so-btns{display:flex;flex-direction:column;gap:8px}
 /* the plan's buttons stay in reach at the foot of the screen, with what the plan leaves in the box */
 .so-dock{position:sticky;bottom:0;z-index:4;margin:0 calc(-1 * var(--gut,12px));padding:10px var(--gut,12px) calc(12px + env(safe-area-inset-bottom,0px));background:var(--g,var(--paper))}
+.so-steps{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px;line-height:1.35}
+.so-steps li{display:flex;gap:8px;align-items:flex-start}
+.so-steps .so-k{flex:none;margin:1px 0 0;background:var(--k1,var(--treasure));color:var(--key-ink,var(--ink))}
 .so-left{margin:0;text-align:center;font-weight:700;color:var(--gi,var(--ink))}
 .gk-pill .so-neg{color:var(--bad,var(--spend))}
 .so-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}

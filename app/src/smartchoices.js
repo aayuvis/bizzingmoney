@@ -208,7 +208,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
     stopClock();
     st.done = true; st.step = 'done'; st.run = tally();
     kit.practised(SC_PRACTISED[st.mode]);
-    if (kit.bestKey) kit.bestKey('sc:' + st.mode);   /* a best for each table, shown on the pick screen */
+    if (kit.recordBest) kit.recordBest('sc:' + st.mode, st.points);   /* a best for each table, shown on the pick screen */
     st.won = kit.finish(st.run);
   }
 
