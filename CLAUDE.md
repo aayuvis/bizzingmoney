@@ -153,9 +153,11 @@ The [Bizzing family standard](https://github.com/aayuvis/Bizzing_Schedule/blob/c
 is binding where it is not stricter here. What it changed in this repo:
 
 - **One next step.** `src/next.js` `nextStep()` is the only function that decides what Continue
-  means. Home's Continue, the Atlas's Up next and the rail all ask it. Never compute a "next thing"
-  anywhere else (`test/family.mjs`).
-- **One filled button on Home** — Continue. Everything else on Home is ghost (`test/browser.mjs`).
+  means. Today's next-step card, Learn's Up next and Review's "keep it yours" all ask it. Never
+  compute a "next thing" anywhere else (`test/family.mjs`).
+- **One honey (filled) button a screen**, in the world's accent — gold is treasure and never a button.
+  Exactly one on Today (the next step), at most one on each other tab (`test/browser.mjs`,
+  `test/layout.mjs`).
 - **No streaks.** `goodDays` is a fortnight of days something was learned, shown as *good days this
   week*. Never a run, never "days in a row", never a loss message.
 - **XP is for learning**: `sim.cardXP` (right answers) and `sim.letterXP` (sound choices only).
@@ -179,11 +181,39 @@ is binding where it is not stricter here. What it changed in this repo:
   extra**; nothing in `catalogue.js`, `looks.js` or the Shop reads or writes `c.money`.
   `validate(CATALOGUE)` returns `[]` in `test/avatars.mjs`. **Nothing random, ever**: no blind
   packs, no chance, no duplicates, no trading — and the money rules above all still hold.
-- **The family chrome** lives in `src/shell.js`: Bee's top bar, five tabs (Home · Town · Atlas ·
-  Play · My Feed — the feed last, owner 2 Oct 2026; Money lives inside the Town, its screens the
-  town's buildings, owner 3 Oct 2026), the ☰ drawer in the family order, Settings in the five sections, the coin chip's
-  history sheet, search over the whole town (`src/search.js`). Pip the squirrel is the one mascot
-  (six poses in `public/mascot/`); Nana Bizz, Mags, Bo and Bea stay as the town's cast.
+- **THE FIVE TABS ARE THE APP (owner's decision, 26 Dec 2026: "Look at the new UI for Bizzing Bee
+  and enhance the app significantly"; asked, they chose exactly Bee's five and to replace the old
+  layout outright — no switch back).** `src/tabs.js` + `styles/tabs.css`: **Today · Learn · Review ·
+  Explore · Me**, a bottom bar on a phone and a left rail from 900px with the brand at its top, in
+  the hash (`#/today #/learn #/review #/explore #/me`). The old family top bar, its tab row
+  (Home · Town · Atlas · Play · My Feed), the ☰ drawer and Bee's three Home rows are gone; the
+  family drop-ins in `src/family/` stay byte-identical and are simply not drawn (Bee's new layout
+  does not draw the family bar either). **Anything below a tab** — a stop, a game, the Town and its
+  buildings, the Coach, My Feed, a shop, the Collection — **is drawn full screen in `.n5-focus`
+  with ONE close** (`n5Close`) that goes back to the tab it was opened from (`R.n5tab`), and no tabs.
+  - Today: "Hi, name", the next step as the big card with the one honey button, then the day as
+    quiet cards (the daily goal's rings, today's three with Take, the postbox and pay day, the word
+    of the hour, a tip) and big counters of what is done (ideas kept this week · to review · level).
+    Learn: the Money Atlas, the stories, the Library. Review: keep it yours, Ones to try again, the
+    Coach, the sprint, Money Words. **Explore is a place for everything and is drawn from the app's
+    own lists** (`PLACES`, `GAMES`/`GROUP` + the Market Game, `LIB_TOOLS`, `WORLDS`): a new game,
+    tool, building or story has a door the day it is added, and `test/layout.mjs` fails until it
+    does. Its game tiles wear arcade.js's own `coverOf`. Me: face (avatar cards), name, rank, coins
+    (the coin history sheet), Collections, My progress (`#/progress`, the old My page), worlds,
+    switch/add a child, one-tap mute, Settings, Grown-ups, Help, Privacy, the Hive.
+  - **Swipe** turns the tabs on touch and ← → on a keyboard, only on a tab's own page; a touch is
+    heard on the node it began on (a render replaces nodes); a start within 24px of an edge is the
+    browser's Back. **Every old route lands** (`#/home` → Today, `#/atlas` → Learn, `#/play` and
+    `#/arcade` → Explore, `#/town` `#/money/*` `#/feed` → their screen in the frame, `#/me/rank`
+    `#/me/metrics` → My progress); an arrival's new spelling *replaces* the hash so back never bounces.
+  - **The look** (scoped `.n5`, every world, light and dark): solid blocks, no borders or shadows,
+    radii 14–20, sentence case, nothing under 13px, every control ≥44px, Hanken Grotesk alone on
+    the tabs (Fraunces stays inside the pages below them). Text that would overflow shrinks
+    (`tabs.fit`, Bee's sbsFit), never a broken word. Money has no easy-to-read font setting; Text
+    size wins over the layout. A new label class goes in tabs.js `FIT`.
+  - Settings is in the five sections, search covers the whole town (`src/search.js`), the avatar
+    menu (`kidMenu`) and the coin sheet stay. Pip the squirrel is the one mascot (six poses in
+    `public/mascot/`); Nana Bizz, Mags, Bo and Bea stay as the town's cast.
 - **Music and effects are composed in code** (`src/audio.js`, `music/CREDITS.md`) — no audio files.
   Off in Calm mode, ducked under speech, paused when hidden, quiet in lessons by default.
 - **The PIN is a salted hash** (`src/pin.js`) and "unlocked" lives in memory only (`R.gate`), so a
@@ -192,7 +222,8 @@ is binding where it is not stricter here. What it changed in this repo:
   the Store refuses to save.
 - **One chat deploys** (the owner's decision, Oct 2026): two sessions publishing different branches
   to the same gh-pages overwrote each other once. Deploy fast with `./deploy.sh`; add `--check` to
-  run `test/browser.mjs` first for anything touching the shell, Home, a lesson or a game.
+  run `test/browser.mjs` first for anything touching the shell, a tab, a lesson or a game — and
+  `node test/layout.mjs` (the five tabs: draw, swipe, frame, doors, fit, routes; `BREAK=<part>` must fail).
 
 ## Architecture (planned)
 

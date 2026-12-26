@@ -46,7 +46,6 @@ import * as TRY from './tryit.js';
 import { Store } from './store.js';
 import { pinSet } from './pin.js';
 import { plateFor } from './looks.js';
-import { home as bzHome } from './family/bizzing-shell.js';
 const dayIndexOf = (t) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);
 import { pipPose, kidBadge, coinSvg } from './shell.js';
 import * as ITEMS from './items.js';
@@ -297,76 +296,6 @@ function fold(id, title, sub, icon, body) {
     ${body}</details>`;
 }
 
-/* ══ HOME — Bee's three rows (FAMILY-STANDARD §6, integration/bizzing-shell.js) ══
-   Row 1: Pip's greeting · the daily goal's rings (with "Your level") · the money word of the hour.
-   Row 2: next on your journey (the ONE filled Continue) · your street.
-   Row 3: a tip from a card already read · a line from the town's cast. The street,
-   today's three and the rest of the day live on the Town tab. */
-const CAST_LINES = [
-  ['Nana Bizz', 'Split it the moment it lands. What sits in one pile gets spent as one pile.'],
-  ['Pip', 'Wages from in here land in the same wallet as everything else. There is no second, magic money.'],
-  ['Mags', 'Some of this earns its keep and some of it is just lovely — and I have written which is which.'],
-  ['Bea', 'Down on the week. Sell? No. I only say that so you notice the feeling.'],
-  ['Bo', 'Up on the week! I said it would be. I say that every week.'],
-];
-export function viewHome() {
-  const c = K();
-  const n = nextStep(c), pr = progress(c), rank = rankObj(c.learn.level), xb = sim.xpBar(c);
-  /* the ring counts what was MET, not what was claimed elsewhere: a met quest is
-     done on Home and can be taken from Home (it once sat at 0/1 until the Town tab) */
-  const quests = sim.questList(c), qd = quests.filter((q) => q.done).length;
-  const h = new Date().getHours();
-  const hello = h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
-  const line = String(hometalk(c)).replace(/<[^>]+>/g, '');
-  const w = daily.wordOfHour(), tip = daily.tipOfDay(c);
-  const frac = quests.length ? qd / quests.length : 0, toTake = quests.filter((q) => q.done && !q.claimed).length;
-  /* The daily goal (Bizzing Bee's Daily targets, metrics.js): three rings and three lines,
-     and the card opens the Coach. Today's three — the paying quests — live on the Town tab,
-     where the street card below sends the child (and says when one is ready to take). */
-  const m = metrics.today(c), closed = metrics.allClosed(m);
-  const ring = `<button class="dgoal" data-act="nav" data-arg="coach" aria-label="${esc('Daily goal. ' + metrics.ringLabel(m) + '. Coach speaks')}">
-      <span class="dgoal-r">${metrics.ringsSVG(104, [m.pApp, m.pPrac, m.pRight])}</span>
-      <span class="dgoal-t"><b class="fring-h">Daily goal${closed ? ' ✓' : ''}</b>
-        ${metrics.lines(m).map((l) => `<span class="dgoal-l" data-m="${l.k}"><i style="--d:${l.col}"></i><span>${l.lab}</span><b>${esc(l.v)}<span>/${esc(l.t)}</span></b></span>`).join('')}
-        <span class="dgoal-go">${closed ? 'All three rings closed — ' : ''}Coach speaks →</span></span></button>`;
-  const world = n.world || WORLDS[0], here = WORLDS[c.world || 0];
-  const jobs = sim.jobsToday(c), jdone = jobs.filter((j) => j.done).length;
-  const cast = CAST_LINES[new Date().getHours() % CAST_LINES.length];
-  const body = bzHome({
-    /* the child's own face, as in Bizzing Bee; a tap opens their avatar cards (avcards.js) */
-    greet: { mascot: avatarSrc(c.avatar), hello, name: c.name, line },
-    /* how far to the next level, not only its name (audit v4, B3) */
-    ring: { html: ring, foot: { kicker: `Your level · ${xb.need} XP to level ${c.learn.level + 1}`, title: `${rank.name} · level ${c.learn.level}`, href: '#/me/rank' } },
-    /* a tap is a 10-second check on the word, not a trip to the glossary (audit v4, B8) */
-    hour: { kicker: 'Money word of the hour · tap for a 10-second check', title: w.term, sub: w.meaning, href: '#/wordcheck/' + encodeURIComponent(w.term), icon: 'book' },
-    next: { plate: plateFor(world.id, R.dark), chip: `Stop ${Math.min(pr.done + 1, pr.total)} of ${pr.total}`, kicker: n.kind === 'revise' ? 'Keep it yours' : 'Next on your journey',
-      title: n.title, sub: n.sub, href: '#/continue', cta: n.button || 'Continue', progress: { pct: Math.round(pr.worldDone / Math.max(1, pr.worldTotal) * 100), label: `${pr.world.name} · ${pr.worldDone} of ${pr.worldTotal} stops` } },
-    /* two cards, two pictures, and never the day painting at night (audit v4, B6): the
-       street card wears the child's chosen world; if that is the journey's picture too, it
-       shows their own stall, drawn ('#sprite' lets family.css lay a sprite out, not crop it) */
-    second: { plate: (() => { const p1 = plateFor(world.id, R.dark), p2 = plateFor((c.fam && c.fam.look) || here.id, R.dark);
-        return p2 !== p1 ? p2 : (BLD.stall ? BLD.stall.src + '#sprite' : p2); })(), chip: `${jdone} of ${jobs.length} shifts`, kicker: 'Your street', title: here.name, sub: toTake ? `Today’s three: ${nWord(toTake)} ready to take` : 'Jobs, the postbox, the jars and today’s three', href: '#/town', cta: 'Open', ctaIcon: 'town',
-      progress: { pct: Math.round(frac * 100) } },
-    /* every tile goes to its own thing (owner, 3 Oct): the word, the card, the person quoted */
-    tip: tip ? { kicker: 'Tip from a card you read', text: tip.text, href: '#/atlas/' + tip.card.id } : { kicker: 'Tip', text: 'Split money the moment it lands — a pile gets spent as a pile.', href: '#/atlas/c3b' },
-    quote: { kicker: 'Overheard in Bizzington', text: cast[1], who: cast[0], href: '#/cast/' + ({ 'Nana Bizz': 'nana', Pip: 'pip', Mags: 'mags', Bea: 'bea', Bo: 'bo' }[cast[0]] || 'pip') },
-    foot: '<a href="#/privacy">Privacy</a> · Bizzing Money — no real money, ever',
-  });
-  const deckN = deckIds(R.s, c).length;
-  const homeBody = body.replace(/(data-bz="greet">)(<img [^>]*>)/, `$1<button class="bz-avbtn" data-act="avDeck" aria-label="Your avatar cards — ${deckN} yours" title="Flip through your avatar cards">$2<span class="bz-avcount" aria-hidden="true">${deckN}</span></button>`);
-  /* a first visit says the three things to do today (audit v4, B9); ghost links only, so
-     Continue stays the one filled button */
-  const first = !Object.keys(c.learn.done || {}).length;
-  const day1 = first ? `<section class="card firstday" aria-label="Your first day"><span class="eyebrow">Your first day in Bizzington</span>
-    <ol><li><a href="#/continue">Walk your first stop — “${esc(ALL_CARDS[0].title)}”</a></li><li><a href="#/town">Take a shift on Market Row</a></li><li><a href="#/town">Open the postbox — one letter a day</a></li></ol>
-    <div class="fd-more">
-      <a class="fd-link" href="#/coldplace/0">${ico('forward', '', 18)}<span><b>Already know ${esc(WORLDS[0].name)}?</b> Answer it cold — every stop you get right is yours without the lesson.</span></a>
-      ${placement.measured(c) ? '' : `<a class="fd-link" href="#/pipcount">${ico('abacus', '', 18)}<span><b>Help Pip count the stall’s takings</b> — a few quick sums, no clock, no score.</span></a>`}
-    </div></section>` : '';
-  /* below Bee's three rows, so Home keeps the family's measured layout and Continue its place */
-  return `<h1 class="sr">Home — ${esc(c.name)}</h1>${homeBody}${day1}`;
-}
-
 /* What used to fill Home — the street's day — lives on the Town tab now. */
 export function townDay() {
   const c = K(), quests = sim.questList(c);
@@ -475,33 +404,9 @@ export function townParts() {
   };
 }
 
-/* ONE Continue (FAMILY-STANDARD §2.3, B2). The step comes from next.js, the
-   same function Learn asks, and this is the only filled button on Home —
-   test/home.mjs counts them. Progress sits beside it (B3): where you are on
-   the path and in this world, and the rank. */
-function continueCard(c) {
-  const n = nextStep(c), pr = progress(c);
-  const plate = plateFor((n.world || WORLDS[0]).id, R.dark);
-  const rank = rankObj(c.learn.level);
-  const pct = Math.round(pr.done / pr.total * 100);
-  return `<section class="continue${R.dark ? ' night' : ''}" style="--plate:url(${plate})" aria-labelledby="cont-h">
-    <span class="cveil"></span>
-    <div class="cbody">
-      <span class="eyebrow">${n.kind === 'revise' ? 'Keep it yours' : 'Next on your journey'} · ${esc((n.world || WORLDS[0]).name)}</span>
-      <h2 id="cont-h">${esc(n.title)}</h2>
-      <p class="csub">${esc(n.sub)}</p>
-      <div class="cprog" aria-label="Stop ${Math.min(pr.done + 1, pr.total)} of ${pr.total}, and ${pr.worldDone} of ${pr.worldTotal} in ${esc(pr.world.name)}">
-        <div class="bar"><i style="width:${pct}%"></i></div>
-        <span>Stop ${Math.min(pr.done + 1, pr.total)} of ${pr.total} · ${esc(pr.world.name)} ${pr.worldDone}/${pr.worldTotal} · ${esc(rank.name)} L${c.learn.level}</span>
-      </div>
-      <button class="btn wide cgo" data-act="${n.act}" ${n.arg ? `data-arg="${n.arg}"` : ''}>${esc(n.button)} →</button>
-    </div>
-  </section>`;
-}
-
 /* Today's three, as small cards. Nothing is lost for skipping one, and
    nothing here is a filled button — Continue is the only one. */
-function todaysThree(c, quests) {
+export function todaysThree(c, quests) {
   const allDone = quests.length && quests.every((q) => q.claimed);
   return `<section aria-labelledby="t3-h">
     <div class="sect"><b id="t3-h">Today's three</b><i></i><span class="small muted tabnum">${quests.filter((q) => q.claimed).length}/${quests.length}</span></div>
@@ -517,20 +422,6 @@ function todaysThree(c, quests) {
     ${allDone ? '' : `<button class="btn ghost wide" style="margin-top:10px" data-act="sessionStart">${ico('run', '▶', 16)} Do today's three in one go — about seven minutes</button>`}
     ${allDone && !c.quests.bonus ? `<button class="btn ghost wide" style="margin-top:10px" data-act="questBonus">All ${nWord(quests.length)} — take ${money(price(12))} more</button>` : ''}
   </section>`;
-}
-
-/* Ways in: at most six tiles to the app's main areas. */
-function waysIn(c) {
-  const tiles = [
-    ['learn', 'nav', 'learn', 'The Money Atlas', `${progress(c).done} of ${progress(c).total} stops`],
-    ['wallet', 'nav', 'money', 'Money', `${money(c.money.wallet)} in your wallet`],
-    ['arcade', 'nav', 'arcade', 'Arcade', 'Games that pay wages'],
-    ['cart', 'nav', 'store', 'Store', 'Things that earn their keep'],
-    ['medal', 'nav', 'collection', 'Collection', `${c.badges.length} badges`],
-    ['town', 'nav', 'worlds', 'Five places', 'Travel the town'],
-  ];
-  return `<nav class="ways" aria-label="Ways in">${tiles.map(([ic, act, arg, t, sub]) =>
-    `<button class="way" data-act="${act}" data-arg="${arg}"><span class="iw">${ico(ic, '', 22)}</span><b>${t}</b><span class="small muted">${sub}</span></button>`).join('')}</nav>`;
 }
 
 /* Closing time. The one card in the app that is about stopping, and it only
@@ -662,16 +553,6 @@ function hometalk(c) {
   if (lv < 16) return "The bank is open. A little interest lands every pay day. Boring is the point.";
   if (lv < 23) return 'The Exchange is open. Buy from the Grow jar, never the Spend jar.';
   return "Nana's shop is yours now. Buy for less than you sell for.";
-}
-
-function nextThing(c) {
-  const card = ALL_CARDS.find((x) => !c.learn.done[x.id]);
-  const jobs = sim.jobsToday(c).filter((j) => !j.done);
-  if (card && (c.learn.level < 6 || !jobs.length)) return { em: CHAPTERS.find((x) => x.id === card.ch).em, title: card.title, sub: 'Three minutes with ' + CAST[card.who].name + '.', act: 'card', arg: card.id };
-  if (jobs.length) return { em: jobs[0].em, title: jobs[0].name, sub: 'For ' + jobs[0].who + ' — ' + money(jobs[0].amt) + '.', act: 'sub', arg: 'wallet' };
-  if (card) return { em: '📗', title: card.title, sub: 'Three minutes with ' + CAST[card.who].name + '.', act: 'card', arg: card.id };
-  if (!c.money.goals.length && c.learn.level >= 8) return { em: '🏗️', title: 'Name a goal', sub: 'It becomes a building you can watch go up.', act: 'sub', arg: 'goals' };
-  return { em: '🎮', title: 'Play a round', sub: 'Wages, straight into the same wallet.', act: 'nav', arg: 'arcade' };
 }
 
 /* ══ WORLDS — the road, and what opens at the end of each one ═════════ */
@@ -1718,7 +1599,7 @@ export function viewGate() {
   return `<div class="stack">
     <div class="card">
       <div class="eyebrow">For the grown-up</div>
-      <h2 style="margin:2px 0 6px">${set ? 'Enter your PIN' : 'Set a PIN'}</h2>
+      <h1 style="margin:2px 0 6px;font-size:24px">${set ? 'Enter your PIN' : 'Set a PIN'}</h1>
       <p class="small muted">${set
         ? 'This page holds the settings and the tools that move the clock, so it asks first.'
         : 'Four digits, chosen by you. It keeps this page — and the tools that move the pay-day clock — out of reach of an idle thumb.'}</p>

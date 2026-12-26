@@ -1,0 +1,170 @@
+/* tabs.css — Bee's five-tab layout in Bizzing Money (owner, 26 Dec 2026; src/tabs.js).
+
+   Scoped to .n5. Solid blocks, no borders or shadows, radii 14–20, the world's accent only on
+   the one next step (gold is treasure and never a button — tokens.css), sentence case,
+   nothing under 13px, one family (Hanken Grotesk) in three roles on a tab's page. Every
+   colour comes from the tokens the worlds already set (looks.js applyLook), so a world, light
+   and dark recolour this too. A screen below a tab is drawn in .n5-focus: full screen, one
+   close button, no tabs, and its own look untouched. */
+.n5{--n-bg:var(--paper);--n-surf:var(--surface);--n-surf2:var(--surface2);--n-ink:var(--ink);--n-muted:var(--muted);
+  --n-acc:var(--action);--n-acc-ink:var(--action-ink);--n-tint:var(--action-tint);--n-rail:var(--surface);--n-fill:var(--grow);
+  --n-vh:calc(100dvh / var(--rz,1));
+  position:relative;z-index:1;min-height:var(--n-vh);color:var(--n-ink);font-family:var(--ui);font-size:17px;line-height:1.5}
+html[data-text="large"] .n5{--rz:1.12}html[data-text="s"] .n5{--rz:.92}
+/* one family in three roles on the tabs: 900 set tight for titles and numbers, 400–800 for text */
+.n5:not(.n5-focus){--display:var(--ui)}
+.n5 *{box-sizing:border-box}
+body:has(.n5){background-image:none}body:has(.n5)::before{display:none}
+body:has(.n5-focus) .frieze{display:none}
+html:has(.n5){overscroll-behavior-x:none}
+.n5>.demobar{position:relative;z-index:31;grid-column:1/-1;display:block;padding:10px 14px;line-height:1.45;font-size:13.5px;text-align:center}
+.n5>.demobar a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -10px 10px;vertical-align:middle}
+.n5>.demobar b{display:inline-block;padding:0 10px;border-radius:999px;background:#3A2600;color:#FFE7A3;line-height:24px;margin-right:6px}
+/* the world's painting stays behind a tab's head, quieter, so its words read on it */
+body:has(.n5:not(.n5-focus)) .fz-scrim{background:linear-gradient(color-mix(in srgb,var(--paper) 55%,transparent) 0,color-mix(in srgb,var(--paper) 72%,transparent) 45%,var(--paper))}
+.n5>.sessbar,.n5>.clockwarn{grid-column:1/-1}
+
+/* ── the page ── */
+.n5-main{position:relative;max-width:1000px;margin:0 auto;padding:20px 20px 112px;min-width:0}
+.n5-page{display:flex;flex-direction:column;gap:14px}
+.n5-head{display:flex;align-items:center;gap:12px}
+.n5-h{flex:1;min-width:0;margin:2px 0 6px;font:900 clamp(40px,10vw,60px)/1 var(--ui);letter-spacing:-.03em;color:var(--n-ink)}
+.n5-seek{display:grid;place-items:center;flex-shrink:0;width:50px;height:50px;border:0;border-radius:50%;background:var(--n-surf);color:var(--n-ink);cursor:pointer}
+.n5-tester{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;background:#B3261E;color:#fff;font:800 13px/1 var(--ui);letter-spacing:.04em;text-decoration:none}
+.n5-h2{margin:18px 0 0;font:900 26px/1.1 var(--ui);letter-spacing:-.03em;color:var(--n-ink)}
+.n5-h3{margin:4px 0 -4px;font:800 19px/1.25 var(--ui);color:var(--n-ink)}.n5-h3 span{font-weight:600;font-size:15px;color:var(--n-muted)}
+.n5-tag{margin:0;font-size:15px;line-height:1.3;font-weight:700;color:var(--n-muted)}
+.n5-hi{margin-bottom:-10px}
+.n5 :focus-visible{outline:3px solid var(--n-acc);outline-offset:2px}
+
+/* blocks: a solid surface; the one next step's block wears the accent's tint */
+.n5-block{display:flex;align-items:center;gap:16px;padding:18px 20px;border:0;border-radius:18px;background:var(--n-surf);min-height:96px;color:var(--n-ink);text-decoration:none;font:inherit;text-align:left;width:100%}
+.n5-block.n5-now{background:var(--n-tint)}
+.n5-col{flex-direction:column;align-items:stretch;gap:8px}
+.n5-bh{display:block;font-size:20px;line-height:1.2;font-weight:800}
+.n5-big{display:block;font:900 28px/1.08 var(--ui);letter-spacing:-.02em}
+.n5-num{font:900 56px/.9 var(--ui);letter-spacing:-.03em;min-width:1.2em;color:var(--n-ink)}
+.n5-bt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.n5-bt>b{font-size:20px;line-height:1.2}.n5-bt>span{color:var(--n-muted);font-size:15px}
+.n5-go{flex-shrink:0;min-height:52px;padding:0 26px;border:0;border-radius:14px;background:var(--n-acc);color:var(--n-acc-ink);font:800 17px/1.1 var(--ui);cursor:pointer;max-width:100%}
+.n5-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--n-surf2);color:var(--n-ink);font:700 16px/1.1 var(--ui);cursor:pointer;max-width:100%}
+.n5-prog{display:flex;flex-direction:column;gap:5px;margin-top:8px;min-width:0}
+.n5-prog i{display:block;height:8px;border-radius:5px;background:color-mix(in srgb,var(--n-ink) 13%,transparent);overflow:hidden}
+.n5-prog i b{display:block;height:100%;border-radius:5px;background:var(--n-fill)}
+.n5-prog small{font-size:14px;font-weight:700;color:var(--n-muted)}
+
+/* the next step: its place's painting, its name, the one filled button */
+.n5-next{padding:0;overflow:hidden;align-items:stretch;min-height:150px}
+.n5-art{display:block;width:38%;max-width:300px;height:auto;min-height:100%;object-fit:cover;flex-shrink:0;background:var(--n-surf2)}
+.n5-nt{display:flex;flex-direction:column;justify-content:center;gap:3px;flex:1;min-width:0;padding:18px 0}
+.n5-nt>span:not(.n5-tag):not(.n5-prog){color:var(--n-muted);font-size:15px}
+.n5-next>.n5-go{align-self:center;margin-right:20px}
+
+/* the daily goal: the rings and their three lines */
+.n5-ring{cursor:pointer}
+.n5-ring .dgoal-r{flex:0 0 96px;height:96px}
+.n5-ring .dgoal-l{font-size:14px}.n5-ring .dgoal-l>b{font-size:14px}.n5-ring .dgoal-go{font-size:14px;color:var(--n-ink);text-decoration:underline;text-underline-offset:3px}
+.n5-three .sect{margin:0}.n5-three .sect b{font:800 20px/1.2 var(--ui)}.n5-three .t3card{background:var(--n-surf2);border:0;box-shadow:none}
+.n5-three [data-act="sessionStart"],.n5-three [data-act="questBonus"]{min-height:48px}
+.n5 .firstday{background:var(--n-surf);margin:0}
+/* a quiet line inside a block: the postbox, pay day */
+.n5-line{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 4px;border:0;border-radius:12px;background:none;color:var(--n-ink);font:inherit;text-align:left;cursor:pointer;width:100%}
+.n5-dot{flex:0 0 10px;height:10px;border-radius:50%;background:var(--spend)}
+.n5-hour{align-items:flex-start;min-height:0}
+.n5-tip{font-size:16px;line-height:1.45;color:var(--n-ink)}
+
+/* rows and lists */
+.n5-list{display:flex;flex-direction:column;gap:8px}
+.n5-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 16px;border:0;border-radius:16px;background:var(--n-surf);color:var(--n-ink);text-decoration:none;font:inherit;text-align:left;width:100%;cursor:pointer}
+.n5-row>.n5-ic:last-child,.n5-block>.n5-ic:last-child{flex-shrink:0;color:var(--n-muted)}
+.n5-iw{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:12px;background:var(--n-surf2);color:var(--n-ink)}
+.n5-iw img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+.n5-rt{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.n5-rt>b{font-size:17px;line-height:1.25}.n5-rt>span{font-size:15px;line-height:1.35;color:var(--n-muted)}
+.n5-rt>span .ico{vertical-align:-2px}
+
+/* counters: a big number for what is done, never a run */
+.n5-stats{display:flex;flex-wrap:wrap;gap:10px}.n5-stats>*{flex:1 1 92px}
+.n5-stat{display:flex;flex-direction:column;gap:2px;min-width:0;padding:16px;border:0;border-radius:18px;background:var(--n-surf);color:var(--n-ink);font:inherit;text-align:left}
+button.n5-stat{cursor:pointer}
+.n5-stat>b{font:900 44px/1 var(--ui);letter-spacing:-.03em}.n5-stat>span{display:flex;align-items:center;gap:5px;color:var(--n-muted);font-size:15px;line-height:1.3}
+
+/* tiles: a door with a picture */
+.n5-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:600px){.n5-tiles{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.n5-tiles.wide{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
+.n5-tile{display:flex;flex-direction:column;padding:0;border:0;border-radius:18px;overflow:hidden;background:var(--n-surf);color:var(--n-ink);text-align:left;text-decoration:none;font:inherit;cursor:pointer;min-width:0}
+.n5-tp{display:grid;place-items:center;width:100%;aspect-ratio:16/9;background:var(--n-surf2);overflow:hidden}
+.n5-tp img{display:block;width:100%;height:100%;object-fit:cover}
+.n5-tp.sprite img{object-fit:contain;padding:8px 10px 2px}
+.n5-tile.big .n5-tp{aspect-ratio:16/8}
+.n5-tile.locked .n5-tp{filter:saturate(.4) brightness(.9)}
+.n5-tt{display:flex;flex-direction:column;gap:2px;padding:11px 12px 13px;min-width:0}.n5-tt>b{font-size:16px;line-height:1.2;font-weight:800}
+.n5-tt>span{display:flex;align-items:center;gap:5px;color:var(--n-muted);font-size:14px;line-height:1.3}
+.n5-world.on{box-shadow:inset 0 0 0 4px var(--n-acc)}.n5-world .n5-tp{aspect-ratio:2/1}.n5-world.on .n5-tp{margin:4px 4px 0;width:auto;border-radius:14px 14px 0 0}
+
+/* Explore's town, Review's coach */
+.n5-town,.n5-coach{padding:0 18px 0 0;overflow:hidden;align-items:stretch;min-height:132px;gap:16px}
+.n5-town .n5-rt,.n5-coach .n5-rt{justify-content:center;padding:14px 0}
+.n5-town>.n5-ic,.n5-coach>.n5-ic{align-self:center}
+.n5-coach .n5-art{width:auto;height:96px;align-self:center;margin-left:14px;background:none;object-fit:contain}
+
+/* Me */
+.n5-me{gap:18px}
+.n5-av{display:grid;place-items:center;flex-shrink:0;width:96px;height:96px;padding:0;border:0;border-radius:26px;background:var(--n-surf2);cursor:pointer}
+.n5-av img{width:80px;height:80px;border-radius:50%;object-fit:cover}
+.n5-foot{margin:12px 0 0;text-align:center;font-size:14px;color:var(--n-muted)}.n5-foot a{display:inline-flex;align-items:center;min-height:44px;color:inherit}
+.n5 .firstday li a,.n5 .firstday .fd-link{display:inline-flex;align-items:center;min-height:44px}
+
+/* the Learn tab carries the Atlas as it was, on the tab's own face */
+.n5-atlas .atlas{gap:14px}
+.n5-atlas .card{border:0;box-shadow:none;border-radius:18px}
+/* nothing under 13px on a tab: the Atlas's small print, raised here (its own pages keep theirs) */
+.n5-atlas .small,.n5-atlas .sttag,.n5-atlas .stblurb,.n5-atlas .eyebrow,.n5-atlas .acttext i,.n5-atlas .aring b,.n5-atlas .apin .achip i{font-size:13px}
+.n5-atlas .apin .achip b{font-size:13.5px}
+@media (max-width:400px){.n5-atlas .apin .achip{max-width:108px}.n5-atlas .apin .achip b{font-size:13px}}
+/* one family on the tabs: the daily goal's figures leave Sono for Hanken's tabular digits */
+.n5:not(.n5-focus) .dgoal-l>b,.n5-atlas .medn{font-family:var(--ui);font-variant-numeric:tabular-nums}
+.n5-atlas .medn{font-size:13px}
+
+/* ── the chrome: a bottom bar on a phone, a rail from 900px ── */
+.n5-rail{display:none}
+.n5-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:var(--n-rail);box-shadow:0 -1px 0 var(--line)}
+.n5-tab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;border-radius:12px;color:var(--n-muted);font:700 13px/1.1 var(--ui);text-decoration:none;cursor:pointer}
+.n5-tab span{max-width:100%;white-space:nowrap}
+.n5-tab[aria-current="page"]{color:var(--n-ink)}.n5-tab[aria-current="page"] svg{color:var(--n-acc)}
+.n5-brand{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--n-ink);text-decoration:none;font:900 22px/1 var(--ui);letter-spacing:-.03em}
+.n5-brand img{flex-shrink:0;width:34px;height:34px}.n5-brand i{font-style:normal}.n5-brand span{white-space:nowrap;min-width:0}
+@media (min-width:900px){
+  .n5:not(.n5-focus){display:grid;grid-template-columns:240px minmax(0,1fr);align-items:start}
+  .n5-rail{display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:var(--n-vh);padding:24px 16px;background:var(--n-rail);z-index:5}
+  .n5:has(>.demobar) .n5-rail{height:calc(var(--n-vh) - 44px)}
+  .n5-tabs{display:flex;flex-direction:column;gap:4px}
+  .n5-rail .n5-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:16px}
+  .n5-rail .n5-tab[aria-current="page"]{background:var(--n-surf2)}
+  .n5-bar{display:none}
+  .n5:not(.n5-focus) .n5-main{width:100%;padding:36px 44px 60px}
+}
+@media (max-width:560px){
+  .n5-block{flex-wrap:wrap}.n5-block>.n5-go,.n5-block>.n5-btn{width:100%}
+  .n5-next{flex-direction:column;gap:0;flex-wrap:nowrap}.n5-next .n5-art{width:100%;max-width:none;height:128px}
+  .n5-next .n5-nt{padding:14px 18px 12px}.n5-block.n5-next>.n5-go{width:auto;align-self:stretch;margin:0 18px 18px}
+  .n5-town,.n5-coach{flex-wrap:nowrap}.n5-town .n5-art{width:34%}
+  .n5-stat{padding:12px}.n5-stat>b{font-size:36px}.n5-stat>span{font-size:14px}
+  .n5-ring{flex-wrap:nowrap}.n5-ring .dgoal-r{flex-basis:84px;height:84px}
+  .n5-me{flex-wrap:nowrap}
+}
+
+/* ── the frame: a screen below a tab, full screen, one close ── */
+.n5-fbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:color-mix(in srgb,var(--n-bg) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.n5-fgap{flex:1}
+.n5-x{display:grid;place-items:center;flex-shrink:0;width:48px;height:48px;border:0;border-radius:50%;background:var(--n-surf2);color:var(--n-ink);cursor:pointer}
+.n5-focus .n5-main{max-width:1177px;padding:6px clamp(14px,3vw,35px) 60px}
+.n5-focus .n5-main>.stack>h1:first-child,.n5-focus .n5-main>h1:first-child{margin-top:0}
+
+@media (prefers-reduced-motion:no-preference){html:not([data-motion="reduced"]) .n5-in-r{animation:n5-r .18s ease-out}html:not([data-motion="reduced"]) .n5-in-l{animation:n5-l .18s ease-out}}
+@keyframes n5-r{from{transform:translateX(32px);opacity:.3}}@keyframes n5-l{from{transform:translateX(-32px);opacity:.3}}
+@media print{.n5-bar,.n5-rail,.n5-fbar{display:none!important}}
+
+/* a quiet button from an older screen, on a tab's page: a solid block, never an outline */
+.n5:not(.n5-focus) .btn.ghost{border:0;box-shadow:none;background:var(--n-surf2);color:var(--n-ink);min-height:44px}
+.n5-ringfoot{display:block;margin-top:2px;font-size:14px;font-weight:700;color:var(--n-muted)}
+/* the world's accent is the one next step's, so the Atlas's rank pill wears ink on a solid block here */
+.n5-atlas .tierpill{background:var(--n-surf2);color:var(--n-ink)}

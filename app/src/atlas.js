@@ -214,11 +214,13 @@ function coldCard(c, r, cur) {
 }
 
 /* ── the two screens ──────────────────────────────────────────────────── */
-export function viewAtlas(c) {
+export function viewAtlas(c, o = {}) {
   const r = stops(c);
   const cur = r.list[r.frontier];
+  /* on the Learn tab (tabs.js) the tab's own head is the title, and Money Words, practice,
+     the sprint and revising live on Review and Explore: the map starts with the level */
   return `<div class="stack atlas">
-    <div>
+    ${o.tab ? '' : `<div>
       <h1 style="font-size:26px">The Money Atlas</h1>
       <div class="row" style="gap:7px;flex-wrap:wrap;margin-top:8px">
         <button class="wchip" data-act="shelf" data-arg="words">${ico('lesson', '📖', 15)} Money Words · ${GLOSSARY.length}</button>
@@ -226,7 +228,7 @@ export function viewAtlas(c) {
         <button class="wchip" data-act="nav" data-arg="sprint">${ico('run', '', 15)} Sixty-second sprint</button>
         ${(() => { const n = reviseList(c).length; return `<button class="wchip${n ? ' hot' : ''}" data-act="shelf" data-arg="revise">${ico('moon', '🔁', 15)} Revise${n ? ' · ' + n : ''}</button>`; })()}
       </div>
-    </div>
+    </div>`}
     ${levelBar(c)}
     ${upNext(c)}
     ${coldCard(c, r, cur)}

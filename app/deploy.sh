@@ -18,8 +18,8 @@ cd "$HERE"
 npm run build
 # The browser check (npm run check) is no longer a gate on publishing: one chat
 # deploys now, and the owner asked for fast pushes. Run it for any change that
-# touches the shell, Home, a lesson or a game: ./deploy.sh --check
-if [ "${1:-}" = "--check" ]; then node test/browser.mjs || { echo "REFUSING TO DEPLOY: the browser check failed." >&2; exit 1; }; shift; fi
+# touches the shell, a tab, a lesson or a game: ./deploy.sh --check
+if [ "${1:-}" = "--check" ]; then { node test/browser.mjs && node test/layout.mjs; } || { echo "REFUSING TO DEPLOY: the browser check failed." >&2; exit 1; }; shift; fi
 node build.mjs                          # the one-file version, published alongside
 cp dist/bizzington.html build/bizzington.html
 touch build/.nojekyll

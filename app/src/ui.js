@@ -80,6 +80,10 @@ export function confetti(n) {
     html += `<i style="left:${(i * 37) % 100}%;background:${CONF[i % 6]};animation-duration:${dur}s;animation-delay:${((i * 0.13) % 1.2).toFixed(2)}s"></i>`;
   }
   wrap.innerHTML = html;
+  /* it never lands on the one next step: on Today the honey button can sit inside the fall,
+     so the fall stops above it (tabs.js; the old Continue sat below 46vh) */
+  const go = document.querySelector('[data-n5=go]'), t = go && go.offsetParent ? go.getBoundingClientRect().top : 0;
+  if (t > 0 && t < innerHeight * 0.46 + 20) wrap.style.setProperty('--fall', Math.max(0, Math.round(t - 64)) + 'px');
   document.body.appendChild(wrap);
   setTimeout(() => wrap.remove(), 4200);
 }

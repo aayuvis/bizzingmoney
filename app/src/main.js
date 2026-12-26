@@ -50,7 +50,7 @@ import * as family from './family.js';
 import * as TRY from './tryit.js';
 import * as drill from './drill.js';
 import { AVATARS, AVATAR_IDS, guessCurrency } from './avatars.js';
-import { viewOnboard, viewHome, viewLearn, viewMoney, viewStore, viewProgress,
+import { viewOnboard, viewLearn, viewMoney, viewStore, viewProgress,
   viewParents, viewCollection as viewMedals, viewWorlds, viewGate, viewReport, aboutSheet, VERSION, viewGlossaryPage, townParts } from './views.js';
 import { GAME_ACTS, GAMES, RETIRED } from './gamelist.js';
 /* the arcade (with Main Street and the canvas kit) loads when Play first needs it */
@@ -60,8 +60,9 @@ const viewArcade = () => ARC ? ARC.viewArcade() : (arcadeMod().then(() => render
 const quitGame = () => { if (ARC) ARC.quitGame(); else { if (R.game && R.game.stop) R.game.stop(); R.game = null; } };
 import { verdict } from './gamefx.js';
 import * as shell from './shell.js';
+import * as tabs from './tabs.js';
 import { BLD } from './buildings-gen.js';
-import { shell as bzShell, bindShell } from './family/bizzing-shell.js';
+import { bindShell } from './family/bizzing-shell.js';
 import { avatarSrc } from './avatars.js';
 import { deckView, deckIds, cardHTML } from './avcards.js';
 import { viewShop, viewCollection as viewFaces, viewMistakes, viewTown, profileCard, EXTRA_BY } from './familyviews.js';
@@ -79,7 +80,7 @@ let COACH = null;
 const coachMod = () => (COACH ? Promise.resolve(COACH) : import('./coach.js').then((m) => (COACH = m)));
 const coachView = () => COACH ? COACH.viewCoach() : (coachMod().then(() => render()), '<h1>Coach</h1><div class="card"><p class="small muted">Pip is opening your notes…</p></div>');
 /* the place stories load when one is opened, not on the first screen */
-import { viewLibrary } from './library.js';
+import { viewLibrary, LIB_TOOLS } from './library.js';
 let viewStory = null, viewSprint = null;
 const sprintView = () => viewSprint ? viewSprint() : (import('./sprint.js').then((m) => { viewSprint = m.viewSprint; render(); }), '<div class="card"><p class="small muted">Setting the clock…</p></div>');
 const storyView = () => viewStory ? viewStory() : (import('./stories.js').then((m) => { viewStory = m.viewStory; render(); }), '<div class="card"><p class="small muted">Opening the story…</p></div>');
@@ -113,7 +114,9 @@ function goContinue() {
 const kidBadge = shell.kidBadge;
 
 /* old names, still accepted in a link or a bookmark */
-const ALIAS = { arcade: 'play', worlds: 'town', progress: 'me', atlas: 'learn' };
+/* (26 Dec 2026) Today is the old Home, kept as nav 'home' inside so every opener that sends a
+   child home still does; #/today is its address. #/progress is My progress, the old My page. */
+const ALIAS = { arcade: 'play', worlds: 'town', atlas: 'learn', today: 'home' };
 
 /* ══ routing ══════════════════════════════════════════════════════════
    The back button is not a nice-to-have on a phone; it is how people leave
@@ -149,8 +152,8 @@ function focusFor(m) {
     const ch = CHAPTERS.find((x) => x.id === c2);
     if (ch) { const wi = WORLDS.findIndex((w) => w.chapters.includes(ch.id)); if (wi >= 0) R.shelf = 'act:' + wi; return [`.stop[data-arg="${q(ch.cards[0].id)}"]`, `#act-${wi}`]; }
   }
-  if (a === 'me' && b === 'rank') return ['.pcard'];
-  if (a === 'me' && b === 'metrics') return ['#metrics'];
+  if ((a === 'me' || a === 'progress') && b === 'rank') return ['.pcard'];
+  if ((a === 'me' || a === 'progress') && b === 'metrics') return ['#metrics'];
   if (a === 'market40' && b === 'era') return [`[data-act="mgAct"][data-arg="${q(c2)}"]`];
   return null;
 }
@@ -176,10 +179,15 @@ function writeHash() {
   /* an open lesson stop is in the address too (#/atlas/c1b), so back closes it and a link
      reopens it (audit v4, C2); questions asked again later are not stops and stay off it */
   const open = u.nav === 'learn' && C().learn.openCard, oc = open && cardById(open);
-  const h = '#/' + (u.nav === 'learn' ? 'atlas' : u.nav) + (u.nav === 'money' ? '/' + u.sub : '') + (oc && isLesson(oc) ? '/' + oc.id : '')
+  /* the five tabs by their own names (#/today … #/me); an open stop is still #/atlas/<id> */
+  const name = u.nav === 'home' ? 'today' : u.nav === 'play' && !R.game && !R.gameIntro ? 'explore' : u.nav === 'learn' ? (oc && isLesson(oc) ? 'atlas' : 'learn') : u.nav;
+  const h = '#/' + name + (u.nav === 'money' ? '/' + u.sub : '') + (oc && isLesson(oc) ? '/' + oc.id : '')
     + (u.nav === 'story' ? '/' + (R.storyAt || 'market') : '')
     + (u.nav === 'collection' && R.colTab && R.colTab !== 'avatars' ? '/' + R.colTab : '');
-  if (location.hash !== h) { selfHash = h; location.hash = h; }
+  /* arriving by an address (a link, a bookmark, back): the screen it named is shown, and
+     spelling its address the new way is not a step — replace, or back would bounce here */
+  if (location.hash !== h) { if (R.replaceHash) history.replaceState(null, '', h); else { selfHash = h; location.hash = h; } }
+  R.replaceHash = false;
 }
 function readHash() {
   const m = (location.hash || '').replace(/^#\/?/, '').split('/');
@@ -202,9 +210,14 @@ function readHash() {
   if (['sources', 'cast'].includes(m[0])) { R.sheetNow = m[0] === 'cast' ? 'castCard' : 'sources'; R.sheetArg = decodeURIComponent(m[1] || ''); return false; }
   /* a place's story (stories.js): #/story/<world> */
   if (m[0] === 'story') { R.s.ui.nav = 'story'; R.storyAt = decodeURIComponent(m[1] || 'market'); R.focus = null; return true; }
-  const known = ['home', 'town', 'learn', 'atlas', 'money', 'play', 'arcade', 'store', 'progress', 'me', 'collection', 'medals', 'shop', 'words', 'mistakes', 'parents', 'worlds', 'report', 'market40', 'feed', 'library', 'sprint', 'coach'];
+  const known = ['home', 'today', 'review', 'explore', 'town', 'learn', 'atlas', 'money', 'play', 'arcade', 'store', 'progress', 'me', 'collection', 'medals', 'shop', 'words', 'mistakes', 'parents', 'worlds', 'report', 'market40', 'feed', 'library', 'sprint', 'coach'];
   if (known.indexOf(m[0]) < 0) return false;
   R.s.ui.nav = ALIAS[m[0]] || m[0];
+  /* the old My page's deep links (#/me/rank, #/me/metrics) land on My progress, where those things are */
+  if (m[0] === 'me' && (m[1] === 'rank' || m[1] === 'metrics')) R.s.ui.nav = 'progress';
+  /* a tab reached by its address forgets any stop, walk or game left open under it */
+  if (['home', 'today', 'review', 'explore', 'me'].includes(m[0])) { R.shelf = ''; R.gameIntro = null; if (R.s.kids.length) { C().learn.openCard = null; C().learn.drill = null; } }
+  if (m[0] === 'learn' && !m[1]) R.shelf = '';
   if (m[0] === 'money' && m[1]) R.s.ui.sub = m[1];
   /* deep links (My Feed's cards): #/atlas/<card> (or the older #/learn/<card>) opens the lesson when its chapter is open;
      #/words/<term> opens Money Words on that word */
@@ -233,7 +246,7 @@ function dressWorld(c) {
   const nav = c ? R.s.ui.nav : 'home';
   const inLesson = !!(c && nav === 'learn' && c.learn.openCard);
   audio.set({ lesson: inLesson && !R.lessonMusic });
-  audio.music(!c ? 'home' : (nav === 'play' || R.game) ? 'games' : nav === 'home' ? 'home' : w.music);
+  audio.music(!c ? 'home' : (nav === 'play' || nav === 'explore' || R.game) ? 'games' : (nav === 'home' || nav === 'me') ? 'home' : w.music);
 }
 
 function render() {
@@ -241,15 +254,24 @@ function render() {
   if (!s || !s.kids.length || R.adding) { root.innerHTML = `<div class="content">${viewOnboard(draft)}</div>`; dressWorld(null); return; }
   const c = sim.kid(s);
   if (ALIAS[s.ui.nav]) s.ui.nav = ALIAS[s.ui.nav];
-  const nav = s.ui.nav;
+  /* Play without a game or its title card IS the Explore tab (its cards live there now). Read,
+     never written back: a game whose module is still loading (gbegin) is on its way to 'play' */
+  const nav = s.ui.nav === 'play' && !R.game && !R.gameIntro ? 'explore' : s.ui.nav;
+  const atRoot = tabs.isRoot(nav, c);
+  if (atRoot) R.n5tab = tabs.tabOf(nav);
+  /* Explore's game tiles wear arcade.js's own covers: ask for the arcade once Explore is up */
+  if (nav === 'explore' && !ARC) arcadeMod().then(() => { if (tabs.tabOf(R.s.ui.nav) === 'explore') render(); });
 
   const body =
     nav === 'town' ? viewTown(townParts()) :
-    nav === 'learn' ? viewLearn() :
+    nav === 'learn' ? (atRoot ? tabs.viewLearnTab() : viewLearn()) :
+    nav === 'review' ? tabs.viewReview() :
+    nav === 'explore' ? tabs.viewExplore(ARC && ARC.coverOf) :
     nav === 'money' ? viewMoney() :
     nav === 'play' ? viewArcade() :
     nav === 'store' ? viewStore() :
-    nav === 'me' ? `${profileCard(c)}${viewProgress()}` :
+    nav === 'me' ? tabs.viewMe() :
+    nav === 'progress' ? `${profileCard(c)}${viewProgress()}` :
     nav === 'shop' ? viewShop() :
     nav === 'collection' ? viewFaces(R.colTab || 'avatars', () => viewMedals({ bare: true })) :
     nav === 'medals' ? viewFaces('medals', () => viewMedals({ bare: true })) :
@@ -262,39 +284,18 @@ function render() {
     nav === 'library' ? viewLibrary() :
     nav === 'sprint' ? sprintView() :
     nav === 'coach' ? coachView() :
-    nav === 'feed' ? FEED.view(c, s) : viewHome();
+    nav === 'feed' ? FEED.view(c, s) : tabs.viewToday();
   if (nav === 'feed' && R.lastNav !== 'feed') FEED.resetVisit();
   const moved = R.lastNav !== undefined && R.lastNav !== nav;   /* a new screen, not a redraw */
   R.lastNav = nav;
 
   dressWorld(c);
-  /* The family chrome is Bee's, measured (integration/bizzing-shell.js): one top bar,
-     one tab row, one phone tab bar and one ☰ drawer, identical in every Bizzing app.
-     Finance brings its words, Pip, the child's face, its six tabs (My Feed last) and its routes. */
-  const tabOf = shell.tabOf(nav);
-  root.innerHTML = bzShell({
-    app: 'finance', name: 'Money', mascot: './mascot/sm/pip-wave.webp', coins: coinBalance(c.name), dark: !!R.dark,
-    kid: { name: c.name, avatar: avatarSrc(c.avatar) }, search: 'Search lessons, words, games…', query: R.sq || '',
-    inRun: !!R.game,
-    tabs: [{ id: 'home', label: 'Home', icon: 'home', href: '#/home' }, { id: 'town', label: 'Town', icon: 'town', href: '#/town' },
-      { id: 'learn', label: 'Atlas', icon: 'learn', href: '#/atlas' },
-      { id: 'play', label: 'Play', icon: 'play', href: '#/play' },
-      /* My Feed is the LAST tab (owner, 2 Oct 2026); a grown-up can switch it off behind the PIN */
-      ...(FEED.on(s) ? [{ id: 'feed', label: 'My Feed', icon: 'feed', href: '#/feed' }] : [])],
-    active: tabOf,
-    drawer: { sub: `${rankObj(c.learn.level).name} · level ${c.learn.level}`,
-      routes: { me: '#/me', shop: '#/shop', collection: '#/collection', medals: '#/medals', settings: '#/settings', grownups: '#/parents', help: '#/help', privacy: '#/privacy' },
-      app: [{ icon: 'bag', label: "Mags' General Store", sub: 'spend your town money', href: '#/store' },
-        { icon: 'book', label: 'The Library', sub: 'tools to try things on, and every Money Word', href: '#/library' },
-        /* the family drawer has four app slots (bizzing-shell.js). The Coach and Ones to try again
-           both keep one (owner, 10 Oct 2026); the Market Game gave up its slot, because it is the
-           flagship card on the Play tab and stays in search and the in-app menu */
-        { icon: 'lamp', label: 'The Coach', sub: 'what trips you up, and the trick for it', href: '#/coach' },
-        { icon: 'clock', label: 'Ones to try again', sub: 'the questions that tripped you, back after a gap', href: '#/mistakes' }] },
-    content: `${R.session && nav !== 'parents' ? sessionBar() : ''}
-      ${R.demo ? `<div class="demobar" role="status"><b>Sample</b> — Riya's town, three weeks in. Nothing here is saved. <a href="./">Leave the sample</a></div>` : ''}
-      ${sim.clockSuspect(s) ? clockWarning() : ''}${body}`,
-  }) + `
+  /* The five tabs (tabs.js, owner 26 Dec 2026): Bee's layout replaces the family top bar.
+     A tab's own page gets the rail (desk) or the bar (phone); anything below a tab is drawn
+     full screen with one close button that goes back to the tab it came from. */
+  root.innerHTML = tabs.frame({ nav, root: atRoot, from: atRoot ? null : R.n5tab,
+    top: `${R.demo ? `<div class="demobar" role="status"><b>Sample</b>Riya's town, three weeks in. Nothing here is saved.<a href="./">Leave the sample</a></div>` : ''}${R.session && nav !== 'parents' ? sessionBar() : ''}${sim.clockSuspect(s) ? clockWarning() : ''}`,
+    content: body }) + `
     ${R.update ? '<button class="updatebar" data-act="update">A newer Bizzing Money is ready · Reload</button>' : ''}
     ${R.overlay ? overlay() : ''}`;
   /* string rendering blows the DOM away every frame, so a game with its own
@@ -303,17 +304,12 @@ function render() {
   /* a card is dealt once: the same card re-rendered (an answer held, a timer) stays put */
   const gc = root.querySelector('.gplay .gcard');
   if (gc) { const k = gc.textContent; if (k === R.lastCard) gc.classList.add('still'); R.lastCard = k; } else R.lastCard = null;
-  /* Two things the old bar carried that the family drop-in has no slot for (and must stay
-     byte-identical): a child sent here from the Hive gets the way back to their day, and
-     tester mode says so on every screen, because a tester-opened town is not a child's town. */
-  const brand = root.querySelector('.bz-brand');
-  if (brand) brand.insertAdjacentHTML('afterend',
-    (R.fromHive && !R.game ? `<a class="bz-hiveback" data-bz="hiveback" href="${shell.HIVE}">${ico('back', '', 15)}<span>back to my day</span></a>` : '') +
-    (s.settings.tester ? '<button class="bz-tester" data-bz="tester" data-act="nav" data-arg="parents" title="Tester mode is on — everything is open">TESTER</button>' : ''));
   /* the avatar menu hangs from the avatar itself, wherever the bar puts it */
   const km = document.querySelector('.kidmenu'), kb = document.querySelector('.bz-kid');
   if (km && kb) { const r = kb.getBoundingClientRect(); km.style.top = Math.round(r.bottom + 8) + 'px'; km.style.right = Math.max(10, Math.round(innerWidth - r.right)) + 'px'; }
   focusNow();
+  /* a label that would overflow its box shrinks, before paint (Bee's sbsFit) */
+  Promise.resolve().then(tabs.fit);
   /* a new screen arrives with a short fade and rise (audit v4, N10); a redraw does not */
   if (moved) { const mc = root.querySelector('#main'); if (mc) mc.classList.add('route-in'); }
   /* a sprint keeps its answer box under the fingers between questions */
@@ -441,7 +437,6 @@ function overlay() {
       <div class="sc-foot">${kidBadge(c, 44)}<span class="small">Bizzing Money · no real money, ever</span></div>
     </div></div>`;
   }
-  if (o.kind === 'drawer') return shell.drawer(c);
   if (o.kind === 'settings') return box(shell.settingsSheet(c, o.focus), 'sheet');
   if (o.kind === 'walletSheet') return box(shell.walletSheet(c), true);
   if (o.kind === 'search') return box(shell.searchSheet(R.sq || '', searchTown(R.sq || '')), true);
@@ -792,7 +787,6 @@ on('closeOv', () => {
   R.overlay = null; render();
 });
 /* ── the family shell (shell.js) ───────────────────────────────────────── */
-on('drawer', () => { R.overlay = { kind: 'drawer' }; sfx.click(); render(); });
 on('walletSheet', () => { R.overlay = { kind: 'walletSheet' }; sfx.click(); render(); });
 on('search', () => { R.overlay = { kind: 'search' }; render(); setTimeout(() => { const el = document.getElementById('srch'); if (el) el.focus(); }, 30); });
 on('privacy', () => { R.overlay = { kind: 'privacy' }; render(); });
@@ -944,6 +938,24 @@ on('nav', (k) => {
   if (R.s.kids.length) C().learn.openCard = null;
   sfx.click(); render(); window.scrollTo(0, 0);
 });
+/* the frame's one close button: back to the tab this screen was opened from (tabs.js) */
+on('n5Close', () => {
+  const t = R.n5tab || tabs.tabOf(R.s.ui.nav);
+  R.overlay = null; R.shelf = ''; R.gameIntro = null; R.practice = null; R.beat = null; R.cold = null; R.coldPlace = null;
+  if (R.game) quitGame();
+  R.jobFrom = null;
+  if (R.s.kids.length) { C().learn.openCard = null; C().learn.drill = null; }
+  R.s.ui.nav = tabs.tabNav(t); sfx.click(); render(); window.scrollTo(0, 0);
+});
+/* Review's "revise the stops you walked": the Atlas's own revise list, in the frame */
+on('n5Revise', () => { R.overlay = null; R.n5tab = 'review'; R.s.ui.nav = 'learn'; C().learn.openCard = null; R.shelf = 'revise'; sfx.click(); render(); window.scrollTo(0, 0); });
+/* a swipe on a tab's page, or ← → from the keyboard: the tab beside this one, none past either end */
+function n5Swipe(d) {
+  const at = tabs.TABS5.findIndex((t) => t.k === tabs.tabOf(R.s.ui.nav)), to = tabs.TABS5[at + d];
+  if (!to) return;
+  location.hash = '#/' + to.k;
+  R.n5slide = d > 0 ? 'n5-in-r' : 'n5-in-l';
+}
 on('sub', (k) => { R.overlay = null; R.s.ui.nav = 'money'; R.s.ui.sub = k; sfx.click(); render(); window.scrollTo(0, 0); });
 on('shelf', (k) => { R.shelf = k || ''; R.query = ''; render(); window.scrollTo(0, 0); });
 on('locked', (lv) => { toast(`Opens at level ${lv} — keep learning`); sfx.bad(); });
@@ -1883,7 +1895,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (R.overlay && R.overlay.kind === 'avDeck' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); fire('avdGo', e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.key === 'Escape') {
-    if (R.overlay) { const k = R.overlay.kind; R.overlay = null; render(); if (k === 'drawer') { const b = document.querySelector('[data-act="drawer"]'); if (b) b.focus(); } }
+    if (R.overlay) { R.overlay = null; render(); }
     else if (C() && C().learn.openCard) fire('closeCard');
     else if (R.shelf) fire('shelf', '');
   }
@@ -1892,6 +1904,29 @@ document.addEventListener('keydown', (e) => {
 { let sx = null;
   document.addEventListener('touchstart', (e) => { sx = e.target.closest && e.target.closest('.avdeck') ? e.touches[0].clientX : null; }, { passive: true });
   document.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 45 && R.overlay && R.overlay.kind === 'avDeck') fire('avdGo', dx < 0 ? 1 : -1); }, { passive: true }); }
+/* ← → turn the five tabs — only on a tab's own page, never inside an activity, a dialog or a field */
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (!R.s || !R.s.kids.length || R.overlay || R.game || !document.querySelector('.n5:not(.n5-focus) [data-swipe="tabs"]')) return;
+  const t = e.target; if (t && t.closest && t.closest('input,textarea,select,[contenteditable],[role=slider]')) return;
+  e.preventDefault(); n5Swipe(e.key === 'ArrowRight' ? 1 : -1);
+});
+/* a swipe turns them on touch. The end of a touch is heard on the node it began on: a render
+   under the finger replaces nodes, and a touch on a node that has left the page does not
+   bubble (Bee found it). A start within 24px of an edge is the browser's own Back; a start
+   on something that scrolls sideways (the street, the walk) is that thing's. */
+document.addEventListener('touchstart', (e) => {
+  const el = e.target, main = el && el.closest && el.closest('.n5:not(.n5-focus) [data-swipe="tabs"]');
+  if (!main || R.overlay || e.touches.length !== 1) return;
+  const p = e.touches[0];
+  if (p.clientX < 24 || p.clientX > innerWidth - 24) return;
+  for (let q = el; q && q !== main; q = q.parentElement) { const o = getComputedStyle(q).overflowX; if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth + 2) return; if (q.matches('input[type=range]')) return; }
+  const x0 = p.clientX, y0 = p.clientY, t0 = Date.now();
+  const end = (ev) => { el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); if (ev.type !== 'touchend') return;
+    const q = ev.changedTouches[0], dx = q.clientX - x0, dy = q.clientY - y0;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - t0 < 900) n5Swipe(dx < 0 ? 1 : -1); };
+  el.addEventListener('touchend', end, { passive: true }); el.addEventListener('touchcancel', end, { passive: true });
+}, { passive: true });
 window.addEventListener('hashchange', () => {
   if (!R.s || !R.s.kids.length) return;
   /* Our own write, echoing back — not a person pressing back. */
@@ -1899,7 +1934,8 @@ window.addEventListener('hashchange', () => {
   selfHash = null;
   /* a tab or link opens its screen at the top (Home once opened 131px down, under the bar);
      a deep link that names one thing scrolls to that thing instead (focusNow) */
-  if (readHash()) { R.overlay = null; if (R.game) quitGame(); const aimed = !!R.focus; render(); if (!aimed) window.scrollTo(0, 0); }
+  if (readHash()) { R.overlay = null; if (R.game) quitGame(); const aimed = !!R.focus; R.replaceHash = true; render(); if (!aimed) window.scrollTo(0, 0);
+    if (R.n5slide) { const p = document.querySelector('.n5-page'); if (p) p.classList.add(R.n5slide); R.n5slide = null; } }
   else if (R.continueNow) { R.continueNow = false; R.overlay = null; if (R.game) quitGame(); R.s.ui.nav = 'home'; goContinue(); }
   else if (R.sheetNow) { const k = R.sheetNow, a = R.sheetArg; R.sheetNow = null; R.sheetArg = undefined; fire(k, a); }
 });
@@ -1927,6 +1963,7 @@ if (R.s && R.s.kids.length) {
   setTester(!!R.s.settings.tester);
   sim.touchDay(sim.kid(R.s));
   readHash();
+  R.replaceHash = true;   /* the first address is where the child is, not a step taken */
 }
 render();
 if (R.continueNow && R.s && R.s.kids.length) { R.continueNow = false; R.s.ui.nav = 'home'; goContinue(); }
@@ -1953,7 +1990,7 @@ document.addEventListener('click', (e) => {
 on('feedToggle', () => {
   if (!R.gate) return;
   R.s.settings.feedOff = !R.s.settings.feedOff; sim.save(R.s);
-  toast(R.s.settings.feedOff ? 'My Feed is off — the tab and the ☰ row are gone' : 'My Feed is on'); render();
+  toast(R.s.settings.feedOff ? 'My Feed is off — its door on Explore is gone' : 'My Feed is on'); render();
 });
 
 /* Offline-first is a hard rule, so the shell caches itself when served over
@@ -2013,7 +2050,8 @@ on('coachBeat', (k) => coachMod().then((m) => {
 
 window.BZF = { R, sim, metrics, metricTick, coachReady: coachMod, quitGame, arcadeReady: arcadeMod, startJobGame: (id, q) => import('./jobgames.js').then((m) => m.startJobGame(id, q)), feed: FEED, ledger, mastery, decisions, letters: LETTERS, report: reportmod, reportcard, validate: () => validate(ALL_CARDS), objectives: OBJECTIVES,
   ambient, audio, looks: LOOKS, setTester, games: GAMES, catalogue: CATALOGUE, validateAvatars: () => validateAvatars(CATALOGUE), search: searchTown, mistakes,
-  placement, cardById, genReady, genValue: (id) => { const k = cardById(id); return k && k.drill && k.drill.value; }, allCards: ALL_CARDS, fire, confetti, key: (id, qi) => shuffledDrill(cardById(id), qi || 0).answer };
+  placement, tabs, doors: () => ({ games: GAMES.map((g) => g.id).concat('m40'), tools: Object.keys(LIB_TOOLS).concat('words', 'sources'), places: PLACES.map((p) => p.sub), worlds: WORLDS.map((w) => w.id) }),
+  cardById, genReady, genValue: (id) => { const k = cardById(id); return k && k.drill && k.drill.value; }, allCards: ALL_CARDS, fire, confetti, key: (id, qi) => shuffledDrill(cardById(id), qi || 0).answer };
 
 
 /* ── six questions, one chapter (quiz.js) ─────────────────────────────── */

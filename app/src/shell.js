@@ -1,13 +1,7 @@
-/* shell.js — the family chrome (FAMILY-STANDARD §3, §4, §5, §1.1, C4).
-
-   Bee's top bar, in Bee's order, at 56px:
-     [⬡ Hive] [☰] [Pip + Bizzing Money] ……… [search] [coin chip] [theme] [🔒] [avatar ▾]
-   On a phone it keeps ⬡ ☰ logo … coin · avatar; search, theme and 🔒 move into ☰.
-
-   Five tabs — Home · Town · Atlas · Money · Play — as Bee's row on a desk and a bottom
-   bar on a phone. Everything else lives in the ☰ drawer, in the family's order: My
-   page · Shop · Collection · Medals · (four Finance areas) · Settings · Grown-ups ·
-   Help · Privacy · Back to the Hive. There is no "More" tab.
+/* shell.js — the family pieces the five tabs (tabs.js) draw with: the child's badge, the
+   coin sheet, the avatar menu, Settings in the family's five sections, Privacy, Help and
+   Search. The old family top bar, its tab row, the phone tab bar and the ☰ drawer were
+   replaced outright by Bee's five tabs (owner, 26 Dec 2026); they are not drawn anywhere.
 
    Every control here is an SVG icon, never an emoji (§9; test/browser.mjs counts). */
 import { esc } from './ui.js';
@@ -26,92 +20,12 @@ import { targets, TGT_RANGE } from './metrics.js';
 /* the Market Game once opened at level 13; every game is open from day one now (owner, 9 Oct 2026) */
 
 export const HIVE = 'https://aayuvis.github.io/Bizzing_Schedule/';
-export const TABS = [
-  { k: 'home', n: 'Home', i: 'home' },
-  { k: 'town', n: 'Town', i: 'town' },
-  { k: 'learn', n: 'Atlas', i: 'learn' },
-  { k: 'play', n: 'Play', i: 'arcade' },
-];
-/* routes that belong to a tab, so the tab stays lit inside it */
-/* Money lives inside the Town (owner, 3 Oct 2026): its screens are the town's buildings */
-const TAB_OF = { money: 'town', library: 'learn', sprint: 'learn', arcade: 'play', market40: 'play', worlds: 'town', store: 'town', words: 'learn', mistakes: 'learn', coach: 'learn' };
-export const tabOf = (nav) => TAB_OF[nav] || nav;
-
-export const DRAWER = [
-  { k: 'me', n: 'My page', i: 'user' },
-  { k: 'shop', n: 'Shop', i: 'cart' },
-  { k: 'collection', n: 'Collection', i: 'frame' },
-  { k: 'medals', n: 'Medals', i: 'medal' },
-  { sep: true },
-  { k: 'store', n: "Mags' General Store", i: 'shop', sub: 'Spend your town money' },
-  { k: 'words', n: 'Money Words', i: 'lesson', sub: 'Every word, in plain English' },
-  { k: 'coach', n: 'The Coach', i: 'sparkle', sub: 'What trips you up, and the trick for it' },
-  { k: 'mistakes', n: 'Ones to try again', i: 'repeat', sub: 'The questions that tripped you, back after a gap' },
-  { k: 'market40', n: 'The Market Game', i: 'chartUp', sub: 'Forty companies that do not exist' },
-  { sep: true },
-  { k: 'settings', n: 'Settings', i: 'gear', act: 'settings' },
-  { k: 'parents', n: 'Grown-ups', i: 'lock', lock: true },
-  { k: 'help', n: 'Help', i: 'help', act: 'help' },
-  { k: 'privacy', n: 'Privacy', i: 'shield', act: 'privacy' },
-  { k: 'hive', n: 'Back to the Hive', i: 'hive', href: HIVE },
-];
-
 export function kidBadge(k, size, frame) {
   const f = frame || (k.fam && k.fam.frame);
   return `<span class="kbadge${f ? ' fr-' + f : ''}" style="width:${size}px;height:${size}px"><img src="${avatarSrc(k.avatar)}" alt="" width="${size}" height="${size}"></span>`;
 }
 const coinSvg = (s = 20) => `<svg class="bzcoin" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#F0B429" stroke="#3A2A5C" stroke-width="1.6"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#B57E10" stroke-width="1.2"/><path d="M12 8.2 13.2 10.8 16 11.2 14 13.1 14.5 15.9 12 14.6 9.5 15.9 10 13.1 8 11.2 10.8 10.8z" fill="#FFF3C4"/></svg>`;
 export { coinSvg };
-
-export function topbar(c) {
-  const playing = !!R.game;
-  const coins = balance(c.name);
-  return `<header class="topbar">
-    <div class="topbar-in">
-      ${playing ? '' : `<a class="iconbtn hive" href="${HIVE}" aria-label="Back to the Bizzing Hive" title="Back to the Bizzing Hive">${ico('hive', '', 22)}</a>`}
-      <button class="iconbtn" data-act="drawer" aria-label="Menu" aria-haspopup="dialog">${ico('menu', '', 22)}</button>
-      <button class="brand" data-act="nav" data-arg="home" aria-label="Bizzing Money — home"><img class="brand-head" src="./mascot/pip-head.webp" alt="" width="28" height="28"><span class="wm"><b class="bz">Bizzing</b> <b class="app">Money</b></span></button>
-      ${R.fromHive ? `<a class="chip hiveback" href="${HIVE}">${ico('back', '', 16)} back to my day</a>` : ''}
-      <span class="tb-gap"></span>
-      <button class="searchpill desk" data-act="search" aria-label="Search the town">${ico('search', '', 18)}<span>Search lessons, words, games…</span></button>
-      <button class="coinchip" data-act="walletSheet" aria-label="${coins} Bizzing coins — your coin history">${coinSvg(20)}<b class="tabnum">${coins}</b></button>
-      ${R.s.settings.tester ? '<button class="chip tester desk" data-act="nav" data-arg="parents" title="Tester mode is on — everything is open">TESTER</button>' : ''}
-      <button class="iconbtn desk" data-act="mode" data-long="settings:look" aria-label="${R.dark ? 'Switch to light' : 'Switch to dark'} (hold for worlds)">${ico(R.dark ? 'sun' : 'moon', '', 21)}</button>
-      <button class="iconbtn desk" data-act="nav" data-arg="parents" aria-label="Grown-ups (PIN)">${ico('lock', '', 21)}</button>
-      <button class="kidbtn" data-act="kids" aria-label="${esc(c.name)} — switch child" aria-haspopup="dialog">${kidBadge(c, 34)}<svg class="caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-    </div>
-    <nav class="tabs" aria-label="Main">
-      ${TABS.map((t) => `<button class="tab" role="tab" data-act="nav" data-arg="${t.k}" aria-selected="${tabOf(R.s.ui.nav) === t.k}" aria-current="${tabOf(R.s.ui.nav) === t.k ? 'page' : 'false'}">${ico(t.i, '', 24)}<span>${t.n}</span></button>`).join('')}
-    </nav>
-  </header>`;
-}
-export function tabbar() {
-  return `<nav class="tabbar" aria-label="Main">
-    ${TABS.map((t) => `<button role="tab" data-act="nav" data-arg="${t.k}" aria-selected="${tabOf(R.s.ui.nav) === t.k}" aria-current="${tabOf(R.s.ui.nav) === t.k ? 'page' : 'false'}"><span class="gl">${ico(t.i, '', 24)}</span><span>${t.n}</span></button>`).join('')}
-  </nav>`;
-}
-
-/* ── ☰ ─────────────────────────────────────────────────────────────────── */
-export function drawer(c) {
-  const st = audio.state();
-  const muted = !R.s.settings.sound && !st.music;
-  return `<div class="drawer-scrim" data-act="closeOv"><aside class="drawer" role="dialog" aria-modal="true" aria-label="Menu" data-act="noop">
-    <div class="dr-head">
-      <span class="row" style="gap:10px">${kidBadge(c, 40)}<span><b>${esc(c.name)}</b><span class="small muted" style="display:block">${esc(avatarName(c.avatar))}</span></span></span>
-      <button class="iconbtn" data-act="closeOv" aria-label="Close the menu">${ico('close', '', 20)}</button>
-    </div>
-    <div class="dr-quick">
-      <button class="qk" data-act="search">${ico('search', '', 20)}<span>Search</span></button>
-      <button class="qk" data-act="mode">${ico(R.dark ? 'sun' : 'moon', '', 20)}<span>${R.dark ? 'Light' : 'Dark'}</span></button>
-      <button class="qk" data-act="muteAll" aria-pressed="${muted}">${ico(muted ? 'soundOff' : 'sound', '', 20)}<span>${muted ? 'Sound off' : 'Mute'}</span></button>
-    </div>
-    <nav class="dr-list" aria-label="Everything else">
-      ${DRAWER.map((d) => d.sep ? '<hr>' : d.href
-        ? `<a class="dr-item" href="${d.href}">${ico(d.i, '', 22)}<span class="grow">${d.n}</span></a>`
-        : `<button class="dr-item" data-act="${d.act || 'nav'}" data-arg="${d.act ? '' : d.k}">${ico(d.i, '', 22)}<span class="grow">${d.n}${d.sub ? `<span class="small muted">${d.sub}</span>` : ''}</span>${d.lock ? ico('lock', '', 16) : ''}</button>`).join('')}
-    </nav>
-  </aside></div>`;
-}
 
 /* ── the coin chip's sheet: balance, the last 30 lines in words, what coins are for ── */
 const APPNAME = { bee: 'Bee', maths: 'Maths', geography: 'Geography', india: 'India', finance: 'Money' };
@@ -152,7 +66,7 @@ export function kidMenu() {
       ${kidBadge(k, 44)}<b class="grow">${esc(k.name)}</b>${i === R.s.active ? tick : ''}</button>`).join('')}
     <hr>
     <button class="km-row" role="menuitem" data-act="colTab" data-arg="medals">Collections — medals, avatars, worlds</button>
-    <button class="km-row" role="menuitem" data-act="nav" data-arg="me">My progress — your level, rings and report</button>
+    <button class="km-row" role="menuitem" data-act="nav" data-arg="progress">My progress — your level, rings and report</button>
     <button class="km-row" role="menuitem" data-act="settings">Settings</button>
     <button class="km-row" role="menuitem" data-act="addKidGate"><span class="grow">+ Add a child</span><span class="km-tag">grown-ups</span></button>
   </div></div>`;
@@ -234,9 +148,10 @@ export function helpSheet() {
   return `<div class="sheet-h"><span class="eyebrow">Help</span><button class="iconbtn" data-act="closeOv" aria-label="Close">${ico('close', '', 20)}</button></div>
     <div class="row" style="gap:12px;align-items:center">${pipPose('point', 84)}<h2 style="margin:0">How Bizzington works</h2></div>
     <ul class="plist">
-      <li><b>Continue</b> on Home is always the next thing — a lesson, or a question you met a while ago.</li>
-      <li><b>Town</b> is the map of the town: travel between places, the street's buildings, and the repairs.</li>
-      <li><b>Atlas</b> is the Money Atlas — every lesson, stop by stop. <b>Money</b> is your wallet, jars, bank and the Exchange. <b>Play</b> has the games.</li>
+      <li><b>Today</b> starts with the one next thing — a lesson, or a question you met a while ago — then your day: the daily goal, today's three, the postbox and pay day.</li>
+      <li><b>Learn</b> is the Money Atlas — every lesson, stop by stop, on the map. <b>Review</b> brings back what slipped, and the Coach.</li>
+      <li><b>Explore</b> has everything else: the Town and your money, every game, the Library, the stories and the shops. <b>Me</b> is your face, your collections and your progress.</li>
+      <li>Swipe left or right — or press ← → — to move between the five. Anything you open fills the screen; the cross takes you back.</li>
       <li><b>Town money</b> is the money you are learning to run. <b>Bizzing coins</b> come from learning in any Bizzing app and buy faces and worlds in the Shop.</li>
       <li>Nothing is random. Nothing is lost for a day off.</li>
     </ul>

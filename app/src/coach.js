@@ -106,7 +106,7 @@ const CSS = `<style>
 
 function ringPanel(c) {
   const m = M.today(c), done = M.allClosed(m);
-  return `<button class="co-rings" data-act="goto" data-arg="#/me/metrics" aria-label="${esc(M.ringLabel(m))} — the last thirty days">
+  return `<button class="co-rings" data-act="goto" data-arg="#/progress/metrics" aria-label="${esc(M.ringLabel(m))} — the last thirty days">
     <span style="flex:none">${M.ringsSVG(72, [m.pApp, m.pPrac, m.pRight])}</span>
     <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
       <span class="co-k" style="margin:0 0 2px">Today${done ? ' ✓' : ''}</span>

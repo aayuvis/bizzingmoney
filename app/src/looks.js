@@ -31,7 +31,9 @@ export const LOOKS = [
     accent: ['#9A4A1C', '#EE9F6E'], tint: '#F8E4D6', ambient: { particles: 'smoke', idle: 'steamengine', idleKind: 'walk' }, music: 'works' },
   { n: 6, id: 'festival', name: 'Festival Night', place: null, line: 'Lanterns in the park, the bandstand and the lake.',
     accent: ['#7B3FA0', '#C9A2EC'], tint: '#F1E6FA', ambient: { particles: 'fireflies', idle: 'kite', idleKind: 'float' }, music: 'festival' },
-].map((w) => ({ ...w, day: P(`${w.id}-day`), night: P(`${w.id}-night`), thumbDay: P(`${w.id}-day-thumb`), thumbNight: P(`${w.id}-night-thumb`) }));
+].map((w) => ({ ...w, day: P(`${w.id}-day`), night: P(`${w.id}-night`), thumbDay: P(`${w.id}-day-thumb`), thumbNight: P(`${w.id}-night-thumb`),
+  /* a card's width (760px, ~25 KB): the five tabs' cards wear these, so Today's first screen does not fetch the 1600px plate twice */
+  cardDay: P(`${w.id}-day-card`), cardNight: P(`${w.id}-night-card`) }));
 
 export const LOOK_BY_PLACE = Object.fromEntries(LOOKS.filter((w) => w.place).map((w) => [w.place, w]));
 export const lookById = (id) => LOOKS.find((w) => w.id === id) || LOOKS[0];
@@ -48,6 +50,12 @@ export function openSay(w, ctx) {
 export function plateFor(placeId, dark) {
   const w = LOOK_BY_PLACE[placeId] || LOOKS.find((x) => x.id === placeId) || LOOKS[0];
   return dark ? w.night : w.day;
+}
+
+/* the same painting at a card's size, for the five tabs (tabs.js) */
+export function cardFor(placeId, dark) {
+  const w = LOOK_BY_PLACE[placeId] || LOOKS.find((x) => x.id === placeId) || LOOKS[0];
+  return dark ? w.cardNight : w.cardDay;
 }
 
 /* Paint the page in a world: the accent tokens on <html>, light and dark. The text

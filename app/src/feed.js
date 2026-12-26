@@ -286,7 +286,7 @@ const play = {};
 export function view(c, s) {
   const head = feedHead({ name: 'My Feed', sub: 'Picked for you from across the town — about twenty, and then it ends.' });
   if (!on(s)) return head + `<div class="card empty" role="status"><p>My Feed is switched off on this device. A grown-up can switch it back on behind the PIN.</p>
-    <div class="row" style="justify-content:center"><a class="btn ghost" href="#/home">Home</a></div></div>`;
+    <div class="row" style="justify-content:center"><a class="btn ghost" href="#/today">Today</a></div></div>`;
   if (!ITEMS) { load().then(() => R.render()); return head + '<div class="card" role="status"><b>Opening your feed…</b></div>'; }
   const ids = session(c);
   const want = ids.map((x) => x.id);

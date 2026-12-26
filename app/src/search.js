@@ -34,7 +34,7 @@ export function index() {
     .forEach(([id, t, b]) => out.push({ kind: 'Tool', title: t, sub: 'In the Library', body: b, act: 'goto', arg: '#/library/' + id, icon: 'book' }));
   /* the Coach, and the daily goal it reads */
   out.push({ kind: 'Page', title: 'The Coach', sub: 'Pip’s read on what trips you up, and the trick for it', body: 'coach mistakes misses pattern trap trick habit practise practice beat', act: 'goto', arg: '#/coach', icon: 'sparkle' });
-  out.push({ kind: 'Page', title: 'Daily goal', sub: 'App time, practise time and questions right — the last 30 days', body: 'daily goal target rings minutes time questions right chart', act: 'goto', arg: '#/me/metrics', icon: 'calendar' });
+  out.push({ kind: 'Page', title: 'Daily goal', sub: 'App time, practise time and questions right — the last 30 days', body: 'daily goal target rings minutes time questions right chart', act: 'goto', arg: '#/progress/metrics', icon: 'calendar' });
   /* Mags' store: each thing opens at its own shelf (audit v4, C4) */
   SHOP.forEach((it) => out.push({ kind: 'Store', title: it.name, sub: "In Mags' General Store", body: plain(it.desc) + ' ' + plain(it.gives || ''), act: 'goto', arg: '#/store/' + it.id, icon: 'bag' }));
   return (INDEX = out);
