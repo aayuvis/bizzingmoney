@@ -168,3 +168,6 @@ button.n5-stat{cursor:pointer}
 .n5-ringfoot{display:block;margin-top:2px;font-size:14px;font-weight:700;color:var(--n-muted)}
 /* the world's accent is the one next step's, so the Atlas's rank pill wears ink on a solid block here */
 .n5-atlas .tierpill{background:var(--n-surf2);color:var(--n-ink)}
+
+/* a game fills the screen from a fixed stage: no transform on its ancestors, ever (a transform boxes position:fixed) */
+.n5-game #main,.n5-game #main.route-in{animation:none;transform:none}

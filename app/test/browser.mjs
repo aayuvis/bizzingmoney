@@ -169,6 +169,12 @@ async function run(label, vp, isMobile, scheme) {
   const intro = await page.evaluate(() => { const st = document.querySelector('.gk[data-look]'); return { h: (document.querySelector('.gintro h1') || {}).textContent, n: document.querySelectorAll('.gintro li').length,
     look: st && st.dataset.look, g: st && getComputedStyle(st).getPropertyValue('--g').trim(), hero: !!(st && st.querySelector('.gintro img.gk-hero[src*="avatars/fin/postpup"]')) }; });
   ok(`${label}: a game opens on a title card in its look — its colour, its character — and three lines of how`, intro.h === 'Smart Choices' && intro.n === 3 && intro.look === 'sc' && /^#/.test(intro.g) && intro.hero, JSON.stringify(intro));
+  /* merge of the five tabs and the games' one look (26 Dec 2026): the game's stage fills the SCREEN — a transform
+     on the frame once boxed it into 66px under the frame's own X, and Start sat under the game's bar */
+  const fill = await page.evaluate(() => { const st = document.querySelector('.gk[data-look]').getBoundingClientRect(), b = document.querySelector('[data-act="gbegin"]').getBoundingClientRect();
+    const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return { w: Math.round(st.width), h: Math.round(st.height), vw: innerWidth, vh: innerHeight, shellX: document.querySelectorAll('[data-act="n5Close"]').length, startHit: !!(hit && hit.closest('[data-act="gbegin"]')) }; });
+  ok(`${label}: a game's start page fills the screen, with its own X only, and Start takes the tap`, fill.w === fill.vw && fill.h === fill.vh && fill.shellX === 0 && fill.startHit, JSON.stringify(fill));
   await page.click('[data-act="gbegin"]'); await page.waitForTimeout(250);
   await page.click('[data-act="scMode"][data-arg="nw"]'); await page.waitForTimeout(150);
   await page.click('[data-act="scSide"][data-arg="need"]'); await page.waitForTimeout(60);

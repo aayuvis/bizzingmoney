@@ -315,7 +315,7 @@ function render() {
   /* a label that would overflow its box shrinks, before paint (Bee's sbsFit) */
   Promise.resolve().then(tabs.fit);
   /* a new screen arrives with a short fade and rise (audit v4, N10); a redraw does not */
-  if (moved) { const mc = root.querySelector('#main'); if (mc) mc.classList.add('route-in'); }
+  if (moved && !R.game && !R.gameIntro) { const mc = root.querySelector('#main'); if (mc) mc.classList.add('route-in'); }
   /* a sprint keeps its answer box under the fingers between questions */
   const spa = root.querySelector('#spAns'); if (spa && document.activeElement !== spa) spa.focus({ preventScroll: true });
   /* a freshly opened dialog takes focus on its first control */

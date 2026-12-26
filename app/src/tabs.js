@@ -326,6 +326,12 @@ const brand = () => `<a class="n5-brand" href="#/today" aria-label="Bizzing Mone
 /* o: { nav, root, content, top (demo bar, clock warning …), from } */
 export function frame(o) {
   const tab = tabOf(o.from || o.nav);
+  /* a game (its title card or the game itself) is its own full screen with its own X (gamekit.js):
+     the frame draws no bar of its own over it, and nothing on #main may hold a transform, or the
+     game's fixed stage would be boxed inside #main instead of filling the screen */
+  if (!o.root && (R.game || R.gameIntro)) {
+    return `<div class="n5 n5-focus n5-game" data-tab="${tab}">${o.top || ''}<main class="n5-main n5-mainf" id="main">${o.content}</main></div>`;
+  }
   if (!o.root) {
     const say = 'Close — back to ' + tabName(tab);
     return `<div class="n5 n5-focus" data-tab="${tab}">${o.top || ''}
