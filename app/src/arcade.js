@@ -37,10 +37,10 @@ export { GAMES, SC_PRACTISED };
 /* the written cards My Feed reads (tools/feed-corpus.mjs): Smart Choices' needs-and-wants pool,
    and ten messages from its scam generator */
 export const NW = NEEDS, SS = SS_EXAMPLES;
-/* Stall of My Own absorbs Stall Rush, so until it has a painting of its own it wears the stall's;
-   Save or Borrow?, which has no cover yet, wears the square the Bank stands on */
-const COVER_OF = Object.assign({ so: 'sr' }, COVER_ALIAS);
-const coverOf = (id) => COVERS[id] || COVERS[COVER_OF[id]] || (id === 'sb' ? { src: plateSrc(2) } : null);
+/* an old card's id wears the picture of the card that absorbed it (covers-gen.js carries them all) */
+const COVER_OF = Object.assign({}, COVER_ALIAS);
+/* every card wears its own picture (tools/play-cards.mjs: drawn from its look), day and dusk */
+export const coverOf = (id) => COVERS[id] || COVERS[COVER_OF[id]] || null;
 
 export function viewArcade() {
   kitStyle();
@@ -54,9 +54,9 @@ export function viewArcade() {
     const open = o.open != null ? o.open : gameOpen(c, g);
     const ch = g.needs && CHAPTERS.find((x) => x.id === g.needs);
     const art = coverOf(g.id);
-    return `<button class="cover${o.big ? ' big' : ''}${open ? '' : ' locked'}" data-act="${open ? (o.act || 'game') : 'lockedGame'}" data-arg="${o.arg || g.id}"
-      style="${art ? `--cover:url(${art.src});` : ''}--ja:${o.tint || 'var(--action)'}">
-      <span class="cv-art"></span><span class="cv-veil"></span>
+    return `<button class="cover gk-tile${o.big ? ' big' : ''}${open ? '' : ' locked'}" data-look="${lookOf(g.id)}" data-act="${open ? (o.act || 'game') : 'lockedGame'}" data-arg="${o.arg || g.id}"
+      style="${art ? `--cover:url(${art.src});--cover-night:url(${art.night || art.src});` : ''}--ja:${o.tint || 'var(--action)'}">
+      <span class="cv-art" aria-hidden="true"></span>
       <span class="cv-body">
         <span class="row" style="gap:6px">${open ? '' : `<span class="pill">${ico('lock', '🔒', 11)} learn first</span>`}${open && g.keys ? `<span class="cv-keys">${esc(g.keys)}</span>` : ''}</span>
         <b>${esc(g.name)}</b>
@@ -78,8 +78,8 @@ export function viewArcade() {
     ${hero({ eyebrow: 'The Arcade · practise it', title: 'Play', who: 'pip',
       line: 'Game wages go into your one wallet. There\'s no second, magic money.' })}
     <div class="sect" data-group="flagship"><b>Flagships · a season, and forty years</b><i></i></div>
-    ${of('flagship').map((g) => cover(g, { big: true, tint: 'var(--grow)' })).join('')}
-    ${m40}
+    <div class="covers gk-flag">${of('flagship').map((g) => cover(g, { big: true, tint: 'var(--grow)' })).join('')}
+    ${m40}</div>
     <div class="sect" data-group="train"><b>Train · think it through, no reflexes required</b><i></i></div>
     <div class="covers">${of('train').map((g) => cover(g, { tint: 'var(--save)' })).join('')}</div>
     <div class="sect" data-group="play"><b>Play · a few minutes each</b><i></i></div>

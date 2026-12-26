@@ -232,8 +232,25 @@ html[data-bz-dark] .gk .gintro::before{content:none}
 .gk .say{text-align:left}
 /* the toast speaks from the title, where nothing is tapped — never over a game's button */
 html.gk-on .toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;max-width:min(54vw,420px);font-size:13px;padding:8px 14px;pointer-events:none;z-index:110}
-/* a tile on Play/Explore wears its game's colour behind its picture */
-.gk-tile{background-color:var(--g)}
+/* a tile on Play: the game's own picture on top (its colour and its character, day and dusk), its name under it */
+.cover.gk-tile{display:flex;flex-direction:column;padding:0;overflow:hidden;background:var(--surface);background-image:none;color:var(--ink);border-radius:22px;text-align:left;
+  box-shadow:0 1px 2px rgb(20 22 26 / .06),0 8px 22px rgb(20 22 26 / .08)}
+.cover.gk-tile .cv-art{position:relative;display:block;flex:none;width:100%;aspect-ratio:16/9;background:var(--cover,none) center/cover no-repeat,var(--g)}
+html[data-bz-dark] .cover.gk-tile .cv-art{background-image:var(--cover-night,var(--cover,none));filter:none}
+.cover.gk-tile .cv-veil{display:none}
+.cover.gk-tile .cv-body{min-height:0;padding:11px 14px 14px;justify-content:flex-start;gap:4px}
+.cover.gk-tile .cv-body b{font-family:var(--ui);font-weight:900;font-size:18px;letter-spacing:-.02em;line-height:1.15;color:var(--ink);text-shadow:none}
+.cover.gk-tile .cv-body .small{color:var(--muted);text-shadow:none}
+.cover.gk-tile .cv-keys{color:var(--muted);font:700 11.5px var(--mono)}
+.cover.gk-tile .pill{background:var(--tint);color:var(--ink)}
+.cover.gk-tile:hover{transform:translateY(-2px)}
+.cover.gk-tile.big .cv-body b{font-size:22px}
+.cover.gk-tile{font-family:var(--ui)}
+.covers.gk-flag{grid-template-columns:1fr}
+@media (min-width:720px){.covers.gk-flag{grid-template-columns:1fr 1fr}}
+@media (min-width:980px){.covers:not(.gk-flag){grid-template-columns:repeat(4,1fr)}}
+@media (pointer:coarse){.cover.gk-tile .cv-keys{display:none}}
+@media (max-width:360px){.cover.gk-tile .cv-body b{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.gk-btn:active,.gk .btn:active,.gk .opt:active,.gk-ans:active{transform:none}}
 `;
 let injected = false;
