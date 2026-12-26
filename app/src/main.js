@@ -1809,13 +1809,17 @@ on('game', (id) => {
   R.gameIntro = id; R.s.ui.nav = 'arcade'; sfx.click(); render(); window.scrollTo(0, 0);
 });
 on('gbegin', (id) => { R.gameIntro = null; arcadeMod().then((m) => { m.startGame(id); render(); }); });
-on('gback', () => { R.gameIntro = null; render(); });
+/* five tabs: leaving a game (its title card or the game) lands on the tab it was opened from, under that
+   tab's own address — Play is drawn as Explore, so #/play would be Explore under another name */
+const toTab = () => { if (['play', 'arcade'].includes(R.s.ui.nav)) R.s.ui.nav = tabs.tabNav(R.n5tab || 'explore'); };
+on('gback', () => { R.gameIntro = null; toTab(); render(); window.scrollTo(0, 0); });
 /* Leaving a game is when a child is most willing to read one card — so the
    lesson is offered here rather than filed in a tab they have to remember. */
 on('gquit', () => {
   const wasJob = R.game && /^job:/.test(R.game.id || '') && R.jobFrom;
   quitGame();
   if (wasJob) { R.s.ui.nav = wasJob.nav; R.s.ui.sub = wasJob.sub; R.jobFrom = null; render(); window.scrollTo(0, 0); return; }
+  toTab();
   const c = C();
   const next = ALL_CARDS.find((x) => !c.learn.done[x.id]
     && C().learn.level >= CHAPTERS.find((ch) => ch.id === x.ch).lv);

@@ -27,6 +27,7 @@ import { monthPlanner, MP_TIERS, MP_GOALS } from './monthplanner.js';
 import { NEEDS, SS_EXAMPLES } from './smartsim.js';
 import { CC, CC_MAX, ccYear, ccBands, ccClose, ccScore } from './climbsim.js';
 import { trainStyle } from './trainstyle.js';
+import { tabName } from './tabs.js';
 import { LOOKS, lookOf, heroImg, heroSrc, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
 
 import { GAMES, GAME_ACTS, COVER_ALIAS, GROUP } from './gamelist.js';
@@ -353,7 +354,7 @@ export function introView(id) {
   const c = K(), tiers = ARCADE_TIERS[id], tier = tierOf(c, id);
   const says = tiers ? Object.fromEntries(TIER_IDS.map((t) => [t, tiers[t].says])) : null;
   return `<div class="stack">
-    ${top({ title: '', exitAct: 'gback', exitLabel: 'Back to Play' })}
+    ${top({ title: '', exitAct: 'gback', exitLabel: 'Close — back to ' + tabName(R.n5tab || 'explore') })}
     <section class="gk-start" aria-labelledby="gi-h">
       <div class="gintro" data-look="${lookOf(id)}">
         <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
@@ -1338,7 +1339,7 @@ function stallRush(seed = 3312) {
               ? 'You were rushed off your feet and you are down on the day. Busy and profitable are two different words, and only one of them pays the rent.'
               : 'Revenue is the number people brag about. That one at the top is the one that decides whether you are open next year.')}
             ${endFoot(st.won)}
-            <button class="btn wide" data-act="gquit">Back to Play</button>
+            <button class="btn wide" data-act="gquit">Done</button>
           </div></div>`;
       }
       return `<div class="stack">

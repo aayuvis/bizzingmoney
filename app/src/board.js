@@ -514,7 +514,7 @@ export function mainStreet(opts = {}) {
         return `<div class="stack">${opts.hud ? opts.hud([chip()], { title: 'Main Street' }) : ''}
           ${opts.end ? opts.end({ won: g.won, head: won ? 'Your street pays for your life' : esc(g.winner.name) + ' got there first', big: Math.round(g.mine * 100) + '%',
               of: 'of your<br>costs covered', sub: `What you own pays ${Math.round(g.mine * 100)}% of what your life costs — the board's only definition of rich.`, body: lead, say: line })
-            : `<div class="stage"><h2>${won ? 'Your street pays for your life' : esc(g.winner.name) + ' got there first'}</h2>${lead}${line}${opts.foot ? opts.foot(g.won) : ''}<button class="btn wide" data-act="gquit">Back to Play</button></div>`}
+            : `<div class="stage"><h2>${won ? 'Your street pays for your life' : esc(g.winner.name) + ' got there first'}</h2>${lead}${line}${opts.foot ? opts.foot(g.won) : ''}<button class="btn wide" data-act="gquit">Done</button></div>`}
           </div>`;
       }
 

@@ -129,20 +129,21 @@ async function frame() {
       const el = page.locator(sel).first();
       if (!(await el.count())) { bad.push(`${tab}: no ${sel}`); continue; }
       await el.scrollIntoViewIfNeeded(); await el.click(); await page.waitForTimeout(650);
-      const f = await page.evaluate(() => ({ focus: !!document.querySelector('.n5-focus'), x: [...document.querySelectorAll('.n5-x')].filter((e) => e.offsetParent).length,
-        tabs: [...document.querySelectorAll('.n5-tab')].filter((e) => e.offsetParent).length, h1: document.querySelectorAll('main h1').length, say: (document.querySelector('.n5-x') || { getAttribute: () => '' }).getAttribute('aria-label') }));
+      const f = await page.evaluate(() => ({ focus: !!document.querySelector('.n5-focus'), x: [...document.querySelectorAll('.n5-x, .gk-x')].filter((e) => e.offsetParent).length,
+        tabs: [...document.querySelectorAll('.n5-tab')].filter((e) => e.offsetParent).length, h1: document.querySelectorAll('main h1').length, say: ([...document.querySelectorAll('.n5-x, .gk-x')].find((e) => e.offsetParent) || { getAttribute: () => '' }).getAttribute('aria-label'),
+        game: !!document.querySelector('.gk-x') }));
       if (!f.focus || f.x !== 1 || f.tabs || f.h1 !== 1) { bad.push(`${tab} ${sel} → ${JSON.stringify(f)}`); await go(page, '#/today'); continue; }
-      if (BREAK === 'frame') await page.evaluate(() => { const x = document.querySelector('.n5-x'); x.dataset.act = 'nav'; x.dataset.arg = 'home'; });
-      await page.click('.n5-x'); await page.waitForTimeout(450);
+      if (BREAK === 'frame') await page.evaluate(() => { const x = [...document.querySelectorAll('.n5-x, .gk-x')].find((e) => e.offsetParent); x.dataset.act = 'nav'; x.dataset.arg = 'home'; });
+      await page.locator('.n5-x:visible, .gk-x:visible').first().click(); await page.waitForTimeout(450);
       const back = await at(page);
-      if (back.focus || back.page !== tab || back.hash !== '#/' + tab || !new RegExp('back to ' + TABS.find((t) => t[0] === tab)[1] + '$').test(f.say)) bad.push(`${tab} ${sel} close → ${JSON.stringify({ ...back, say: f.say })}`);
+      if (back.focus || back.page !== tab || back.hash !== '#/' + tab || !(new RegExp('back to ' + TABS.find((t) => t[0] === tab)[1] + '$').test(f.say) || (f.game && /^Leave /.test(f.say)))) bad.push(`${tab} ${sel} close → ${JSON.stringify({ ...back, say: f.say })}`);
     }
     ok(`frame ${label}: every activity opens full screen with one close and no tabs, and the close comes back to its tab (${DOORS.length} doors)`, !bad.length, bad.slice(0, 4).join(' | '));
     /* a game: its title card, then the game itself, in the frame; the close ends it and comes back */
     await go(page, '#/explore', 900); await page.click('[data-door="game:cr"]'); await page.waitForSelector('.gintro');
     await page.click('[data-act="gbegin"]'); await page.waitForTimeout(800);
-    const g = await page.evaluate(() => ({ game: !!window.BZF.R.game, focus: !!document.querySelector('.n5-focus .gplay'), x: document.querySelectorAll('.n5-x').length }));
-    await page.click('.n5-x'); await page.waitForTimeout(450);
+    const g = await page.evaluate(() => ({ game: !!window.BZF.R.game, focus: !!document.querySelector('.n5-focus .gplay'), x: [...document.querySelectorAll('.n5-x, .gk-x')].filter((e) => e.offsetParent).length }));
+    await page.locator('.n5-x:visible, .gk-x:visible').first().click(); await page.waitForTimeout(450);
     const gb = await page.evaluate(() => ({ game: !!window.BZF.R.game, page: (document.querySelector('.n5-page') || { dataset: {} }).dataset.page }));
     ok(`frame ${label}: a game plays in the frame, and its close ends it and comes back to Explore`, g.game && g.focus && g.x === 1 && !gb.game && gb.page === 'explore', JSON.stringify({ g, gb }));
     ok(`frame ${label}: nothing threw`, !errors.length, errors.slice(0, 2).join(' | '));

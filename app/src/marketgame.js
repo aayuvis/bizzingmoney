@@ -196,7 +196,7 @@ function hall(body, front) {
   return `<div class="gk m40hall${front ? ' front' : ''}" data-look="m40" data-gk="m40" style="--hero:url(${heroSrc('m40')})">
     ${body}</div>`;
 }
-const leave = (o = {}) => top(Object.assign({ exitAct: 'nav', exitArg: 'play', exitLabel: 'Leave the Market Game' }, o));
+const leave = (o = {}) => top(Object.assign({ exitAct: 'n5Close', exitArg: '', exitLabel: 'Leave the Market Game' }, o));
 
 function shell(g, body, sub) {
   const act = g.act === null ? null : ACTS[g.act];
@@ -439,7 +439,7 @@ function viewReview(g) {
         ? 'You read them well. Now play the next decade, where the rate goes the other way, and find out how much of the money was you and how much was the decade.'
         : 'The money will come and go with the decade. The reading is the part you can get better at: go back to a sheet and find the line that says what could hurt it.'),
       practised: '<p class="practised"><b>You practised:</b> reading a business before you buy it — what could hurt it, said from its own sheet</p>',
-      againAct: 'mgPick', againLabel: 'Another decade', doneAct: 'nav', done: 'Back to Play' }).replace('data-act="nav">', 'data-act="nav" data-arg="play">')}
+      againAct: 'mgPick', againLabel: 'Another decade', doneAct: 'n5Close', done: 'Done' })}
   </div>`;
 }
 

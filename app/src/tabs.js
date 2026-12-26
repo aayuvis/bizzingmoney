@@ -329,7 +329,7 @@ export function frame(o) {
   /* a game (its title card or the game itself) is its own full screen with its own X (gamekit.js):
      the frame draws no bar of its own over it, and nothing on #main may hold a transform, or the
      game's fixed stage would be boxed inside #main instead of filling the screen */
-  if (!o.root && (R.game || R.gameIntro)) {
+  if (!o.root && (R.game || R.gameIntro || o.nav === 'market40')) {
     return `<div class="n5 n5-focus n5-game" data-tab="${tab}">${o.top || ''}<main class="n5-main n5-mainf" id="main">${o.content}</main></div>`;
   }
   if (!o.root) {
