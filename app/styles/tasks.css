@@ -410,6 +410,10 @@ html[data-bz-dark] .town.more-right::after{background:linear-gradient(90deg,tran
 .so-neg{color:var(--spend)}
 .so-warn{color:var(--spend);font-weight:700}
 .so-btns{display:flex;flex-direction:column;gap:8px}
+/* the plan's buttons stay in reach at the foot of the screen, with what the plan leaves in the box */
+.so-dock{position:sticky;bottom:0;z-index:4;margin:0 calc(-1 * var(--gut,12px));padding:10px var(--gut,12px) calc(12px + env(safe-area-inset-bottom,0px));background:var(--g,var(--paper))}
+.so-left{margin:0;text-align:center;font-weight:700;color:var(--gi,var(--ink))}
+.gk-pill .so-neg{color:var(--bad,var(--spend))}
 .so-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .so-goal{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;min-height:44px;border-radius:var(--r-md);border:0;cursor:pointer;font:inherit;color:inherit;background:color-mix(in srgb,var(--grow) 12%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--grow) 40%,transparent) inset}
 .so-goal:hover,.so-goal:focus-visible{box-shadow:0 0 0 2.5px var(--grow) inset}

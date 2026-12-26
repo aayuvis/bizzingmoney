@@ -88,8 +88,16 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
     return `<div class="gcard mphead"><span class="eyebrow">Month ${L.m + 1} of ${round.months.length} · Market Row</span>
       <p class="sbq">This month's money from your stall and your jobs: <b>${money(Mo.pot)}</b>${carried ? ` · and ${money(carried)} kept from last month` : ''}.</p>
       <div class="bar mpbar" aria-hidden="true"><i style="width:${clamp((L.cash / Math.max(1, L.start)) * 100, 0, 100)}%;background:${L.cash >= Mo.keep ? 'var(--grow)' : 'var(--spend)'}"></i><b style="left:${clamp((Mo.keep / Math.max(1, L.start)) * 100, 0, 100)}%"></b></div>
-      <p class="small">Left: <b class="tabnum">${money(L.cash)}</b> · keep back at least <b class="tabnum">${money(Mo.keep)}</b></p></div>`;
+      <p class="small">Left: <b class="tabnum">${money(L.cash)}</b> · keep back at least <b class="tabnum">${money(Mo.keep)}</b></p>
+      ${st.step === 'month' ? '' : queueRow()}</div>`;
   };
+  /* the whole month's bills, in the order they come: you cannot put needs first without seeing
+     what is coming (the score's best plan, mpBest, is made with the whole month in view too).
+     It names each bill and its amount — never which are needs: that is the child's call. */
+  const queueRow = () => `<div class="mpqueue" role="list" aria-label="This month's bills, in order">${L.queue.map((b, k) => {
+    const paid = L.paid.includes(b) || L.late.includes(b), state = k < L.i ? (paid ? 'paid' : 'not') : k === L.i ? 'now' : 'next';
+    return `<span class="mpq ${state}" role="listitem"><span class="mpq-m" aria-hidden="true">${state === 'paid' ? '✓' : state === 'not' ? '–' : state === 'now' ? '▸' : ''}</span>${esc(b.n)} <b class="tabnum">${money(b.amt)}</b>${state === 'paid' ? '<span class="sr-only"> (paid)</span>' : state === 'not' ? '<span class="sr-only"> (not paid)</span>' : state === 'now' ? '<span class="sr-only"> (now)</span>' : ''}</span>`;
+  }).join('')}</div>`;
   const billCard = (b) => `<div class="gcard mpbill${b.rolled ? ' rolled' : ''}"><span class="em">${ico('receipt', '', 40)}</span>
       ${b.rolled ? `<span class="pill mpmoved">moved from month ${b.month + 1}</span>` : ''}
       <span class="nm">${esc(b.n)}</span>

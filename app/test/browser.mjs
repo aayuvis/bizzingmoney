@@ -30,6 +30,9 @@ const ok = (name, cond, extra = '') => { if (cond) pass++; else fail++; console.
 }
 
 const exe = process.env.CHROMIUM || (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+/* the games' looks, day and dusk, from the kit itself (never typed here) */
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem() {}, removeItem() {} };
+const LOOK_COLOURS = Object.fromEntries(Object.entries((await import('../src/gamekit.js')).LOOKS).map(([k, l]) => [k, [l.day[0], l.dusk[0]]]));
 const browser = await chromium.launch({ executablePath: exe });
 
 /* the one filled button: a .btn that is not ghost, visible, and not inside a
@@ -157,13 +160,16 @@ async function run(label, vp, isMobile, scheme) {
   /* F3 · a game opens on its title card; Start plays it over its painting; an answer moves */
   await goto('#/arcade');
   await page.click('.cover[data-arg="sc"]'); await page.waitForTimeout(250);
-  const intro = await page.evaluate(() => ({ h: (document.querySelector('.gintro h1') || {}).textContent, n: document.querySelectorAll('.gintro li').length, art: !!getComputedStyle(document.querySelector('.gintro') || document.body).getPropertyValue('--cover') }));
-  ok(`${label}: a game opens on a title card with its painting and three lines of how`, intro.h === 'Smart Choices' && intro.n === 3 && intro.art, JSON.stringify(intro));
+  /* ported (26 Dec 2026, the games' one look): the title card is the game's LOOK — its own colour and its own
+     character — where it used to be its painting */
+  const intro = await page.evaluate(() => { const st = document.querySelector('.gk[data-look]'); return { h: (document.querySelector('.gintro h1') || {}).textContent, n: document.querySelectorAll('.gintro li').length,
+    look: st && st.dataset.look, g: st && getComputedStyle(st).getPropertyValue('--g').trim(), hero: !!(st && st.querySelector('.gintro img.gk-hero[src*="avatars/fin/postpup"]')) }; });
+  ok(`${label}: a game opens on a title card in its look — its colour, its character — and three lines of how`, intro.h === 'Smart Choices' && intro.n === 3 && intro.look === 'sc' && /^#/.test(intro.g) && intro.hero, JSON.stringify(intro));
   await page.click('[data-act="gbegin"]'); await page.waitForTimeout(250);
   await page.click('[data-act="scMode"][data-arg="nw"]'); await page.waitForTimeout(150);
   await page.click('[data-act="scSide"][data-arg="need"]'); await page.waitForTimeout(60);
-  const moved = await page.evaluate(() => ({ flash: document.documentElement.dataset.flash || '', stage: !!document.querySelector('.gplay .stage') }));
-  ok(`${label}: playing over the painting, and an answer moves the stage`, moved.stage && /^(ok|no)$/.test(moved.flash), JSON.stringify(moved));
+  const moved = await page.evaluate(() => ({ flash: document.documentElement.dataset.flash || '', stage: !!document.querySelector('.gplay.gk[data-look="sc"] .stage') }));
+  ok(`${label}: playing in the game's look, and an answer moves the stage`, moved.stage && /^(ok|no)$/.test(moved.flash), JSON.stringify(moved));
   await page.click('[data-act="gquit"]').catch(() => {}); await page.waitForTimeout(150);
   await page.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); });
 
@@ -521,12 +527,20 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
         await page.goto(URL0 + '#/play'); await page.waitForSelector('main');
         await page.evaluate((g) => { window.BZF.fire('game', g); window.BZF.fire('gbegin', g); }, id); await page.waitForTimeout(250);
         const before = await page.evaluate(() => (document.querySelector('.gplay') || {}).innerHTML || '');
-        /* A5 · the stage is the game's painting, at full strength and moving (still under reduced motion) */
+        /* A5, ported to the games' one look (26 Dec 2026): the stage is the whole screen in the game's own colour
+           (gamekit.js LOOKS, read back from the page), its character beside the play, ONE way out, at most ONE dark
+           button, and nothing a child taps under 44px */
         if (how === 'key') {
-          const st = await page.evaluate(() => { const el = document.querySelector('.gplay .stage'); if (!el) return null; const b = getComputedStyle(el, '::before');
-            return { url: /url\(/.test(b.backgroundImage), op: +b.opacity, anim: b.animationName }; });
-          const still = !!process.env.REDUCED || await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-          if (!st || !st.url || st.op < 0.99 || (still ? st.anim !== 'none' : st.anim === 'none')) painted.push(`${id}:${JSON.stringify(st)}`);
+          const st = await page.evaluate((LK) => { const el = document.querySelector('.gplay.gk'); if (!el) return null; const cs = getComputedStyle(el), lk = el.dataset.look;
+            const want = LK[lk] && LK[lk][document.documentElement.hasAttribute('data-bz-dark') ? 1 : 0];
+            const r = el.getBoundingClientRect(), full = r.left <= 0 && r.top <= 0 && r.right >= innerWidth - 1 && r.bottom >= innerHeight - 1;
+            const rgb = (h) => 'rgb(' + [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ') + ')';
+            const btn = cs.getPropertyValue('--btn').trim(), vis = (b) => b.offsetParent && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden';
+            const dark = [...el.querySelectorAll('button')].filter((b) => vis(b) && !b.disabled && getComputedStyle(b).backgroundColor === rgb(btn)).length;
+            const small = [...el.querySelectorAll('button,[role="button"]')].filter((b) => vis(b)).map((b) => b.getBoundingClientRect()).filter((q) => q.width < 43.5 || q.height < 43.5).length;
+            return { look: lk, ground: cs.backgroundColor, want: want && rgb(want), full, x: el.querySelectorAll('.gk-x').length, dark, small,
+              hero: /url\(/.test(cs.getPropertyValue('--hero')) }; }, LOOK_COLOURS);
+          if (!st || st.ground !== st.want || !st.full || st.x !== 1 || st.dark > 1 || st.small || !st.hero) painted.push(`${id}:${JSON.stringify(st)}`);
         }
         const e0 = errors.length;
         if (how === 'key') { await page.keyboard.down(KEY[id]); await page.waitForTimeout(id === 'cc' ? 600 : 80); await page.keyboard.up(KEY[id]); }
@@ -543,7 +557,27 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
       }
     }
     ok(`${label}: every game moves on a key and on a ${isMobile ? 'tap' : 'click'}`, !bad.length, bad.join(' '));
-    ok(`${label}: every game plays on its own painting, full strength${process.env.REDUCED ? ', standing still' : ', alive'}`, !painted.length, painted.join(' '));
+    ok(`${label}: every game plays full screen in its own look — its colour, its character, ONE way out, at most ONE dark button, every target ≥ 44px`, !painted.length, painted.join(' '));
+    /* the kit on a real screen (26 Dec 2026): the end card's score is its biggest thing; the main button says
+       Enter where there is a keyboard and not on a phone; a toast never covers a game's button */
+    await page.goto(URL0 + '#/play'); await page.waitForSelector('main');
+    const kit = await page.evaluate(async () => {
+      const B = window.BZF, m = await B.arcadeReady(); m.startGame('mc', 3); B.R.s.ui.nav = 'arcade';
+      const g = B.R.game; for (let w = 0; w < 6; w++) g.act('mcNext'); B.R.render(); await new Promise((r) => setTimeout(r, 250));
+      const card = document.querySelector('.gk-end'); if (!card) return null;
+      const texty = [...card.querySelectorAll('*')].filter((e) => e.offsetParent && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+      const big = parseFloat(getComputedStyle(card.querySelector('.gk-score b')).fontSize), rest = Math.max(...texty.filter((e) => !e.closest('.gk-score')).map((e) => parseFloat(getComputedStyle(e).fontSize)));
+      const kbd = card.querySelector('.gk-btn:not(.alt) .kbd'), kv = !!kbd && getComputedStyle(kbd).display !== 'none';
+      const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'Next time: Tricky'; document.body.appendChild(t);
+      await new Promise((r) => setTimeout(r, 120));
+      const tr = t.getBoundingClientRect(), hit = [...document.querySelectorAll('.gk button')].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect())
+        .filter((q) => q.left < tr.right && q.right > tr.left && q.top < tr.bottom && q.bottom > tr.top).length;
+      t.remove(); B.quitGame();
+      return { big, rest, kv, hit, coarse: matchMedia('(pointer: coarse)').matches };
+    });
+    ok(`${label}: an end card's score is the biggest thing on it`, kit && kit.big > kit.rest * 1.5, JSON.stringify(kit));
+    ok(`${label}: the main button says Enter ${isMobile ? 'nowhere — a phone has no Enter key' : 'where there is a keyboard'}`, kit && kit.kv === !kit.coarse && kit.kv === !isMobile, JSON.stringify(kit));
+    ok(`${label}: a toast during a game never covers one of its buttons`, kit && kit.hit === 0, JSON.stringify(kit));
     await page.evaluate(() => { window.BZF.R.s.settings.tester = false; window.BZF.setTester(false); });
   }
 
@@ -1265,8 +1299,8 @@ async function stallChecks(label, vp, isMobile, scheme) {
   await p.keyboard.press('1');
   await p.waitForSelector('.gplay .so-buy');
   const plan = await p.evaluate(() => ({ rows: document.querySelectorAll('.so-buy').length, strip: document.querySelectorAll('.so-strip .so-cell').length,
-    why: /The week ahead/.test(document.querySelector('.gplay').textContent), cover: /url\(/.test(getComputedStyle(document.querySelector('.gplay .stage'), '::before').backgroundImage) }));
-  ok(`stall ${label}: the plan opens on Market Row's painting — the week ahead, a wholesaler row and a demand strip per product`, plan.rows >= 2 && plan.strip === plan.rows * 5 && plan.why && plan.cover, JSON.stringify(plan));
+    why: /The week ahead/.test(document.querySelector('.gplay').textContent), cover: document.querySelector('.gplay.gk').dataset.look === 'so' && /mango/.test(getComputedStyle(document.querySelector('.gplay.gk')).getPropertyValue('--hero')) }));
+  ok(`stall ${label}: the plan opens in the stall's look — the week ahead, a wholesaler row and a demand strip per product`, plan.rows >= 2 && plan.strip === plan.rows * 5 && plan.why && plan.cover, JSON.stringify(plan));
   /* keyboard: ↓ to the first product, → buys one */
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
   const byKey = await p.evaluate(() => +document.querySelector('.so-buy .so-n').textContent);
@@ -1600,8 +1634,10 @@ async function playTabChecks() {
   await p.waitForSelector('.gplay [data-act="stRule"]');
   await p.keyboard.press('1'); await p.keyboard.press('1'); await p.keyboard.press('Enter');
   await p.waitForSelector('.gplay [data-act="stSell"]', { timeout: 8000 });
+  /* the game is the whole screen now: the tab bar is under the stage, so the limit is the screen's own bottom unless a tab bar shows above it */
   const reach = await p.evaluate(() => { const b = document.querySelector('.gplay [data-act="stSell"]').getBoundingClientRect(), t = document.querySelector('[data-bz=tabbar]');
-    return { bottom: Math.round(b.bottom), limit: Math.round(t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : innerHeight) }; });
+    const shown = t && getComputedStyle(t).display !== 'none' && document.elementFromPoint(innerWidth / 2, innerHeight - 4) && t.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 4));
+    return { bottom: Math.round(b.bottom), limit: Math.round(shown ? t.getBoundingClientRect().top : innerHeight) }; });
   ok('Market Storm on a phone: SELL is on screen, above the tab bar, the moment the storm starts', reach.bottom <= reach.limit, JSON.stringify(reach));
   await p.evaluate(() => window.BZF.fire('gquit'));
   ok('Play tab: nothing threw', !errors.length, errors.slice(0, 2).join(' | '));

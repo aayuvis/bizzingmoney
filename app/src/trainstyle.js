@@ -67,6 +67,15 @@ const CSS = `/* ── Smart Choices (smartchoices.js) · Needs and Wants, Scam 
 .ccbar > i{position:relative;z-index:0}
 .ccbandsay{margin:7px 0 0;color:var(--gi);font-weight:700}
 .gk .ccbtn{min-height:64px;font-size:21px}
+
+/* ── the Month Planner · the month's bills in order, so the needs can be planned first ── */
+.mpqueue{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.mpq{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:650;line-height:1.35}
+.mpq b{font-weight:800}
+.mpq .mpq-m{font-weight:900}
+.mpq.now{background:var(--btn);color:var(--btn-t)}
+.mpq.paid{background:var(--grow-tint);color:var(--grow)}
+.mpq.not{opacity:.6;text-decoration:line-through}
 `;
 export function trainStyle() {
   if (typeof document === 'undefined' || !document.head || document.getElementById('train-css')) return;

@@ -130,7 +130,7 @@ html.gk-on{overflow:hidden}
 html.gk-on body{overflow:hidden}
 .gk > .stack,.gk > .gk-page{position:relative;max-width:820px;margin:0 auto;min-height:100%;box-sizing:border-box;padding:0 var(--gut) calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
 /* the top row: the way out · what this is, and how far along · one number */
-.gk .gk-hud{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:minmax(48px,1fr) minmax(0,3fr) minmax(48px,1fr);align-items:center;gap:10px;margin:0 calc(-1 * var(--gut));
+.gk .gk-hud{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:minmax(48px,auto) minmax(0,1fr) minmax(48px,auto);align-items:center;gap:10px;margin:0 calc(-1 * var(--gut));
   padding:calc(10px + env(safe-area-inset-top,0px)) var(--gut) 8px;background:var(--g);font-weight:800;font-size:13px;flex-wrap:nowrap}
 .gk .gk-l{display:flex;justify-content:flex-start}.gk .gk-r{display:flex;justify-content:flex-end;min-width:0}
 .gk .gk-mid{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
@@ -185,6 +185,12 @@ html[data-bz-dark] .gk-pill{background:var(--soft);color:var(--gi)}
 .gk .opt.sel,.gk .opt.on,.gk-ans.on{box-shadow:0 0 0 3px var(--gi),0 5px 0 var(--edge)}
 .gk .opt[disabled]:not(.ok):not(.no),.gk .choices .btn[disabled]:not(.tcright):not(.tcwrong){opacity:.6;box-shadow:none}
 .gk .choices{gap:10px}
+.gk .choices .btn.tcright,.gk .choices .btn.tcwrong{opacity:1}
+.gk .gk-key{display:grid;place-items:center;padding:0}
+.gk .crlane[aria-pressed="true"]{background:var(--btn);color:var(--btn-t);box-shadow:none;transform:translateY(-2px)}
+.gk-under{margin:-4px 0 0;font-weight:800;font-size:15px;color:var(--gi);opacity:.9}
+/* a shift's count and right-so-far are said by the blocks and the pill; their words stay for a reader */
+.gk .gk-hud .box:has([data-hud="item"]),.gk .gk-hud .box:has([data-hud="right"]){display:none}
 /* keys on a pad */
 .gk .gk-key,.gk .tpad button{min-height:52px;border:0;border-radius:14px;background:var(--block);color:var(--ink);box-shadow:0 4px 0 var(--edge);font:900 21px/1 var(--ui)}
 /* the character: keeps the child company, stands on the answers, goes when the words need the room */
@@ -231,7 +237,7 @@ html[data-bz-dark] .gk .gintro::before{content:none}
 .gk .say .bub{background:var(--block);color:var(--ink);box-shadow:0 5px 0 var(--edge);border:0}
 .gk .say{text-align:left}
 /* the toast speaks from the title, where nothing is tapped — never over a game's button */
-html.gk-on .toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;max-width:min(54vw,420px);font-size:13px;padding:8px 14px;pointer-events:none;z-index:110}
+html.gk-on .toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;max-width:min(46vw,420px);font-size:13px;line-height:1.25;padding:7px 12px;pointer-events:none;z-index:110;box-sizing:border-box}
 /* a tile on Play: the game's own picture on top (its colour and its character, day and dusk), its name under it */
 .cover.gk-tile{display:flex;flex-direction:column;padding:0;overflow:hidden;background:var(--surface);background-image:none;color:var(--ink);border-radius:22px;text-align:left;
   box-shadow:0 1px 2px rgb(20 22 26 / .06),0 8px 22px rgb(20 22 26 / .08)}
@@ -261,7 +267,14 @@ export function kitStyle() {
   const s = document.createElement('style'); s.id = 'gamekit-css'; s.textContent = KIT_CSS; document.head.appendChild(s);
   /* the page under a stage does not scroll, and the toast moves to the title, for exactly as
      long as a stage is on the page — read after every render, never remembered */
-  const fit = () => stageOn(!!document.querySelector('.gk'));
+  const fit = () => {
+    const gk = document.querySelector('.gk'); stageOn(!!gk);
+    /* a toast while a game is up speaks from the title, over the name and the progress blocks, where
+       nothing is tapped — never over the X, the pill or a button in the play */
+    const t = gk && document.querySelector('.toast:not([data-gk])'), mid = gk && gk.querySelector('.gk-mid');
+    if (t && mid) { const r = mid.getBoundingClientRect(); t.dataset.gk = '1';
+      Object.assign(t.style, { left: (r.left + r.width / 2) + 'px', top: Math.max(4, r.top) + 'px', maxWidth: Math.max(120, r.width) + 'px', bottom: 'auto' }); }
+  };
   try { new MutationObserver(fit).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* no observer: the class stays off */ }
   fit();
 }

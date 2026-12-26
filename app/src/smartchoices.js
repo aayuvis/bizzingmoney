@@ -208,6 +208,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
     stopClock();
     st.done = true; st.step = 'done'; st.run = tally();
     kit.practised(SC_PRACTISED[st.mode]);
+    if (kit.bestKey) kit.bestKey('sc:' + st.mode);   /* a best for each table, shown on the pick screen */
     st.won = kit.finish(st.run);
   }
 
@@ -218,7 +219,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
   const pickView = () => `<div class="gcard scpick"><span class="eyebrow">Smart Choices · pick a table</span>
       <p class="sbq">Three ways to choose well. Each round is one of them.</p></div>
     <div class="sbpaths">${S.SC_MODES.map((m, i) => `<button class="opt scmode" data-act="scMode" data-arg="${m}"><span class="k">${i + 1}</span>
-      <span class="sbpi">${ico(MODE_ICON[m], '', 22)}</span><span class="sbpt"><b>${esc(S.SC_MODE_NAME[m])}</b><span class="small">${esc(MODE_LINE[m])}${m === 'bb' && !div ? ' Same-amount shelves, until you have met dividing.' : ''}</span></span></button>`).join('')}</div>
+      <span class="sbpi">${ico(MODE_ICON[m], '', 22)}</span><span class="sbpt"><b>${esc(S.SC_MODE_NAME[m])}</b><span class="small">${esc(MODE_LINE[m])}${m === 'bb' && !div ? ' Same-amount shelves, until you have met dividing.' : ''}</span>${kit.bestOf && kit.bestOf('sc:' + m) != null ? `<span class="small scbest">Your best: <b class="tabnum">${kit.bestOf('sc:' + m)}</b></span>` : ''}</span></button>`).join('')}</div>
     <p class="hint">Press 1, 2 or 3 — or tap one.</p>`;
 
   const nwView = () => {

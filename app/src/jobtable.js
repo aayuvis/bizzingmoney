@@ -103,28 +103,28 @@ export function jobKnobs(id, tier = 'standard') {
   const cfg = JOB_GAME[id];
   return cfg ? JOB_TIERS[cfg.kind][TIER_IDS.includes(tier) ? tier : 'standard'] : null;
 }
-/* Each shift reports a run summary at its end; goals read it. Every goal is a thing done
-   right, never a thing done fast. */
+/* Each shift reports a summary at its end; goals read it. Every goal is a thing done
+   right, never a thing done fast — and never a run: nothing counts answers "in a row". */
 export const JOB_GOALS = {
   count: [
     { id: 'all', name: 'Every delivery checked right in one shift', check: (r) => r.finished && r.right === r.of },
     { id: 'flag5', name: 'Five short deliveries flagged in one shift', check: (r) => r.flagged >= 5 },
-    { id: 'run6', name: 'Six right in a row', check: (r) => r.bestRun >= 6 },
+    { id: 'tricky8', name: 'A good shift on Tricky: eight or more right', check: (r) => r.tier === 'tricky' && r.right >= 8 },
   ],
   change: [
     { id: 'all', name: 'Fewest coins for every customer in a shift', check: (r) => r.finished && r.right === r.of },
     { id: 'noover', name: 'A whole shift without giving too much', check: (r) => r.finished && r.answered === r.of && r.over === 0 },
-    { id: 'run6', name: 'Six right in a row', check: (r) => r.bestRun >= 6 },
+    { id: 'tricky8', name: 'A good shift on Tricky: eight or more right', check: (r) => r.tier === 'tricky' && r.right >= 8 },
   ],
   ledger: [
     { id: 'all', name: 'The page balances: every line right', check: (r) => r.finished && r.right === r.of },
     { id: 'spot', name: 'Every wrong line spotted in a shift', check: (r) => r.checks > 0 && r.spotted === r.checks },
-    { id: 'run6', name: 'Six right in a row', check: (r) => r.bestRun >= 6 },
+    { id: 'tricky8', name: 'A good shift on Tricky: eight or more right', check: (r) => r.tier === 'tricky' && r.right >= 8 },
   ],
   route: [
     { id: 'all', name: 'The cheapest way on time, every trip', check: (r) => r.finished && r.right === r.of },
     { id: 'ontime', name: 'A whole shift and never late', check: (r) => r.finished && r.answered === r.of && r.late === 0 },
-    { id: 'run6', name: 'Six right in a row', check: (r) => r.bestRun >= 6 },
+    { id: 'tricky8', name: 'A good shift on Tricky: eight or more right', check: (r) => r.tier === 'tricky' && r.right >= 8 },
   ],
 };
 export function jobGoals(id) { const cfg = JOB_GAME[id]; return cfg ? JOB_GOALS[cfg.kind] : []; }

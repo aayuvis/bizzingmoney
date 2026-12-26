@@ -207,9 +207,7 @@ function shell(g, body, sub) {
     ${act ? `<div class="card m40head">
       <div class="row"><div class="grow"><div class="eyebrow">Act ${g.act + 1} of 4 · ${esc(act.name)}</div>
         <h3 style="font-size:17px;margin:1px 0">${g.phase === 'study' ? `Sheet ${(g.sheet || 0) + 1} of ${(g.sheets || []).length}` : `Year ${g.year - act.from + 1} of ${act.years}`}</h3>
-        <p class="small muted">${esc(sub || act.blurb)}</p></div>
-        <div style="text-align:right"><div class="eyebrow">Worth</div>
-          <div class="big" style="font-size:20px">${money(netWorth(g))}</div></div></div>
+        <p class="small muted">${esc(sub || act.blurb)}</p></div></div>
     </div>` : ''}
     ${body}</div>`;
 }

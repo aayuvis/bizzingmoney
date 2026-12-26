@@ -191,7 +191,7 @@ export const ARCADE_GOALS = {
   cr: [
     { id: 'exact3', name: 'Exact three times in a round', check: (r) => r.exact >= 3 },
     { id: 'clean', name: 'A whole round without overpaying', check: (r) => r.finished && r.overpays === 0 && r.exact >= 2 },
-    { id: 'five', name: 'Five exact amounts before a single overpay', check: (r) => r.firstRun >= 5 },
+    { id: 'six', name: 'Six exact amounts in one round', check: (r) => r.exact >= 6 },
   ],
   sc: SC_GOALS,
   mp: MP_GOALS,
@@ -222,7 +222,7 @@ export const ARCADE_GOALS = {
   ],
 };
 
-let current = null, curTier = 'standard', lastGoals = null, curSeed = null, lastOffer = null, curPractised = null;
+let current = null, curTier = 'standard', lastGoals = null, curSeed = null, lastOffer = null, curPractised = null, curBestKey = null;
 /* the knobs of the game being played, at the level it was started on */
 const knobs = (id) => ARCADE_TIERS[id][curTier] || ARCADE_TIERS[id].standard;
 
@@ -357,6 +357,7 @@ export function introView(id) {
     <section class="gk-start" aria-labelledby="gi-h">
       <div class="gintro" data-look="${lookOf(id)}">
         <h1 id="gi-h" class="gk-big">${esc(g.name)}</h1>
+        ${(c.bests || {})[id] != null && id !== 'sc' ? `<p class="gk-under">Your best: <b class="tabnum">${c.bests[id]}</b> · beat it, or try another level</p>` : ''}
         <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
         <ol>${how.map((h, i) => `<li><span class="k">${i + 1}</span><span>${esc(h)}</span></li>`).join('')}</ol>
       </div>
@@ -388,7 +389,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   });
 }
 export function startGame(id, seed, tier) {
-  current = id; lastGoals = null; lastOffer = null; lastCapped = false; curPractised = null;
+  current = id; lastGoals = null; lastOffer = null; lastCapped = false; curPractised = null; curBestKey = null;
   curTier = TIER_IDS.includes(tier) ? tier : (ARCADE_TIERS[id] ? tierOf(K(), id) : 'standard');
   /* §1.2 · a seed per play, kept with the round — or the one given, to replay it */
   curSeed = seed != null ? seed : playSeed();
@@ -431,6 +432,8 @@ const sbKit = () => ({ tier: curTier, K, hud, endCard, tierChip, payout, quit: q
    goes through — plus the "You practised" line a mode writes for itself (§1.4) */
 const trainKit = (id, label) => ({ tier: curTier, K, hud, endCard, tierChip, endKey,
   practised: (text) => { curPractised = text; },
+  /* a game of several tables keeps a best for each (Smart Choices: 'sc:nw', 'sc:ss', 'sc:bb') */
+  bestKey: (k) => { curBestKey = k; }, bestOf: (k) => { const b = (K().bests || {})[k]; return b == null ? null : b; },
   finish: (run) => roundEnd(id, run, label) });
 export function quitGame() { if (R.game && R.game.stop) R.game.stop(); R.game = null; lastGoals = null; lastOffer = null; }
 /* the level chip every game's HUD carries */
@@ -481,7 +484,9 @@ function endFoot(won, extra = '') {
     <p class="small muted endpay">${payLine(won, lastCapped)}${extra ? ' ' + extra : ''}</p>`;
 }
 /* the child's own best, kept per game: the first number of the score */
+let bestSeen = null;   /* the round's best, decided once when its card is first drawn — a re-render must not turn "a new best" into "your best" */
 function bestOf(own, n) {
+  if (bestSeen && bestSeen.own === own && bestSeen.seed === curSeed && bestSeen.n === n) return bestSeen.html;
   const c = K(); let best = null, isNew = false;
   if (own && n != null && Number.isFinite(+n)) {
     if (!c.bests) c.bests = {};
@@ -489,7 +494,9 @@ function bestOf(own, n) {
     if (prev == null || +n > prev) { isNew = prev != null; c.bests[own] = +n; }
     best = c.bests[own];
   }
-  return best != null ? `<p class="endbest">${isNew ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best}</b></p>` : '';
+  const html = best != null ? `<p class="endbest">${isNew ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best}</b></p>` : '';
+  bestSeen = { own, seed: curSeed, n, html };
+  return html;
 }
 /* ONE end card for every game (gamekit.js endCard): the score is the biggest thing, then what
    it paid, the cast's line, "You practised", the level offer and the goals, Play again and Done.
@@ -498,13 +505,16 @@ function bestOf(own, n) {
    { id: null, practised, capped, capLine } — never the last arcade game's words */
 export function endCard(em, title, sub, wage, line, who, o = null) {
   const own = o ? o.id : current, t = String(title).replace(/<[^>]+>/g, '');
-  const m = t.match(/^\s*(-?[\d,]+)\s*(.*)$/), big = m ? m[1] : t, of = m ? m[2] : '';
+  const m = t.match(/^\s*(-?[\d,]+(?:\.\d+)?)\s*(.*)$/), big = m ? m[1] : t, of = m ? m[2] : '';
   const n = (t.match(/-?\d+/) || [])[0];
   /* the first argument is the mood: a hard round reads as "Round done", a ruinous one as "Wiped out" */
-  const head = em === 'oops' ? 'Wiped out' : em === 'think' || em === '📉' ? 'Round done' : 'Well played';
+  /* the head reads the round's DECISION score against par (the level rule's share), never its luck */
+  const sh = !o && lastOffer && lastOffer.id === current ? lastOffer.share : null;
+  const head = em === 'oops' ? 'Wiped out' : sh != null ? (sh >= PERFECT ? 'A cracking round' : sh >= 1 ? 'Well played' : sh >= 0.5 ? 'Round done' : 'A hard one')
+    : em === 'think' || em === '📉' ? 'Round done' : 'Well played';
   const capped = o ? o.capped : lastCapped, pb = payBits(wage, capped, (o && o.capLine) || undefined);
   return kitEnd({ look: own || current, head, big, of: esc(of), sub,
-    best: bestOf(own, n), pay: pb.pay, say: line ? say(who || 'pip', line) : '',
+    best: bestOf(o ? own : (curBestKey || own), n), pay: pb.pay, say: line ? say(who || 'pip', line) : '',
     body: o && o.body ? o.body : '',
     practised: o ? practisedLine(o.practised) : practisedLine(curPractised || (current && PRACTISED[current])),
     offer: o ? (o.offer || '') : offerHtml(), goals: o ? (o.goals || '') : endGoals(), paid: pb.paid,
@@ -823,7 +833,7 @@ function compoundClimb(seed = 8821) {
     }
     /* the juice follows the DECISION, never the year's luck (docs/12 rule 3): a steady charge is
        celebrated whether its year went up or down, and a greedy one never is, however tall it grew */
-    const steadyHold = st.charge >= CC_STEADY_LO && st.charge <= CC.BAND;
+    const steadyHold = ch * 100 >= CC_STEADY_LO && ch * 100 <= CC.BAND;
     st.lastSteady = steadyHold;
     if (steadyHold) { fxl.burst(TX, Math.max(60, yOf(st.money) - 20), { n: 14, speed: 0.2, colors: ['#FFF3C4', '#F0B429', '#FFFFFF'] });
       fxl.pop(TX + 92, Math.max(70, yOf(st.money) - 28), 'Steady', { color: '#14161A', size: 18, life: 1000, key: 'steady' }); }
@@ -1370,7 +1380,7 @@ function changeRush(seed = playSeed()) {
   const COINS = cur.coins.slice(0, Math.max(Math.min(2, cur.coins.length), kn.coins));
   const LANES = 4, W = 360, H = 300, LEN = 60000;
   const st = { target: 0, got: 0, lives: 3, round: 1, score: 0, lane: 1, exact: 0,
-    drops: [], t: 0, spawn: 0, done: false, flash: 0, msg: '', pops: [], overpays: 0, firstRun: 0 };
+    drops: [], t: 0, spawn: 0, done: false, flash: 0, msg: '', pops: [], overpays: 0 };
   let raf = 0, last = 0, ctx = null, cv = null;
   /* seeded, so a round can be replayed and tested; the score is the arithmetic,
      never the luck of the draw (a coin that can finish the job is always coming) */
@@ -1399,7 +1409,7 @@ function changeRush(seed = playSeed()) {
     stop();
     if (st.round > 4) sim.badge(K(), 'exact-change');
     /* measured against this level's par: faster coins are a challenge, not a bigger wage */
-    st.won = roundEnd('cr', { score: st.score, exact: st.exact, overpays: st.overpays, firstRun: st.firstRun, finished: st.t >= LEN }, 'Change Rush');
+    st.won = roundEnd('cr', { score: st.score, exact: st.exact, overpays: st.overpays, finished: st.t >= LEN }, 'Change Rush');
     R.render();
   };
   const el = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
@@ -1424,7 +1434,6 @@ function changeRush(seed = playSeed()) {
       fxl.coins(x, H - 44, 16); fxl.burst(x, H - 44, { n: 26, speed: 0.28, colors: ['#F0B429', '#FFF3C4', '#2FBF71', '#FFFFFF'] });
       fxl.flash('#FFF3C4', 200);
       st.score += 4 + st.round; st.round++; st.exact++; st.flash = 1; st.msg = 'Exact!'; st.over = null;
-      if (!st.overpays) st.firstRun = st.exact;
       sfx.coin(); newTarget();
     } else if (st.got > st.target) {
       /* §2.8 · say it plainly, and say what would have done it: the coin (or coins)

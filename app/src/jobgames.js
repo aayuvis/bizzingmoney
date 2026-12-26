@@ -593,7 +593,7 @@ function shift(jobId, quit, opts = {}) {
   const job = JOBS.find((j) => j.id === jobId) || { name: 'Work', who: 'the town' };
   const FX = fx(), img = plate((K() && K().world) || 0);
   const seed = opts.seed != null ? (opts.seed >>> 0) || 1 : newSeed();
-  const st = { seed, items: [], i: 0, right: 0, answered: 0, results: [], run: 0, bestRun: 0, left: SHIFT_MS,
+  const st = { seed, items: [], i: 0, right: 0, answered: 0, results: [], left: SHIFT_MS,
     hold: null, flash: 0, anim: null, tray: [], entry: '', flagged: 0, overs: 0, late: 0, spotted: 0,
     over: false, overT: 0, done: false, T: 0 };
   st.tier = TIER_IDS.includes(opts.tier) ? opts.tier : tierOf(K(), jobId);
@@ -614,7 +614,7 @@ function shift(jobId, quit, opts = {}) {
   const stop = () => { if (raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(raf); raf = 0; };
   const render = () => { if (R.render) R.render(); };
 
-  const summary = () => ({ finished: st.answered === SHIFT_ITEMS, right: st.right, of: SHIFT_ITEMS, answered: st.answered, bestRun: st.bestRun,
+  const summary = () => ({ finished: st.answered === SHIFT_ITEMS, right: st.right, of: SHIFT_ITEMS, answered: st.answered, tier: st.tier,
     flagged: st.flagged, over: st.overs, late: st.late, spotted: st.spotted, checks: st.checks || 0 });
   const end = () => {
     if (st.done) return;
@@ -657,14 +657,13 @@ function shift(jobId, quit, opts = {}) {
     if (res.over) st.overs++;
     if (res.late) st.late++;
     if (res.right) {
-      st.right++; st.run++; st.bestRun = Math.max(st.bestRun, st.run);
+      st.right++;
       if (res.flag) st.flagged++;
       if (res.spot) st.spotted++;
       st.flash = FLASH_MS;
       FX.pop(W / 2, 150, 'Right!', { color: '#11663A', size: 20 }); FX.coins(W / 2, 150, 4);
       sfx.good();
     } else {
-      st.run = 0;
       st.hold = { t: 0, why: T.explain(it, input, cfg) };
       FX.shake(6, 240); sfx.bad();
     }

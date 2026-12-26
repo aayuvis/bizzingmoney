@@ -195,7 +195,9 @@ export function stallGame(ctx, seed) {
     const isSel = (k, id) => { const r = rs[sel]; return r && r[0] === k && r[1] === id; };
     const cal = S.calendar(s).filter((e) => !e.past);
     const jarPct = Math.min(100, Math.round(((s.owned ? sum.goal : s.jar + sum.jar) / sum.goal) * 100));
-    return `<div class="stack">${ctx.hud([chip(), s.owned ? `${esc(S.GOALS[s.goal].id === 'cart' ? 'Cart' : 'Sign')} ✓` : `Jar ${M(s.jar)}`], { title: `Week ${info.n} of ${info.of} · plan`, prog: [info.n - 1, info.of, `Week ${info.n} of ${info.of}`], pill: M(s.cash), pillLabel: 'in the box' })}
+    /* the pill is what the plan LEAVES in the box on market morning, moving as you buy — so every
+       + on the wholesaler's row is felt where you are looking, not at the foot of the page */
+    return `<div class="stack">${ctx.hud([chip(), `Box ${M(s.cash)}`, s.owned ? `${esc(S.GOALS[s.goal].id === 'cart' ? 'Cart' : 'Sign')} ✓` : `Jar ${M(s.jar)}`], { title: `Week ${info.n} of ${info.of} · plan`, prog: [info.n - 1, info.of, `Week ${info.n} of ${info.of}`], pill: `<span class="${sum.after < 0 ? 'so-neg' : ''}">${M(sum.after)}</span>`, pillLabel: 'left on market morning' })}
     ${stage(`
       <div class="so-card so-ahead">
         <div class="eyebrow">The week ahead</div>
@@ -245,7 +247,8 @@ export function stallGame(ctx, seed) {
         ${sum.after < 0 ? `<p class="small so-warn">That is broke on market morning: Nana would have to cover the rent, and it shows on the ledger.</p>` : ''}
         ${flash ? `<p class="small so-warn">${esc(flash)}</p>` : ''}
       </div>
-      <div class="so-btns">
+      <div class="so-btns so-dock">
+        <p class="small so-left">Left in the box on market morning: <b class="tabnum${sum.after < 0 ? ' so-neg' : ''}">${M(sum.after)}</b>${sum.after < 0 ? ' — that is broke' : ''}</p>
         <button class="btn wide" data-act="soOpen">Open the stall ${kbd('Enter')}</button>
         <button class="btn ghost wide" data-act="soAuto">Auto-serve today · it costs a little goodwill</button>
       </div>
