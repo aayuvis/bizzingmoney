@@ -23,6 +23,7 @@ import { mathsMet } from './ledger.js';
 import { TIER_NAME } from './jobtable.js';
 import { seasonSlip } from './keepsakes.js';
 import * as S from './stallsim.js';
+import { endCard as kitEnd, payPill, kbd } from './gamekit.js';
 
 const K = () => sim.kid(R.s);
 const M = (n) => stallMoney(n);
@@ -168,11 +169,11 @@ export function stallGame(ctx, seed) {
 
   /* ── views ──────────────────────────────────────────────────────────── */
   const chip = () => { const s = sea(); const t = s ? s.tier : ctx.tier; return `<span class="tierchip" data-tier="${t}">${TIER_NAME[t] || t}</span>`; };
-  const stage = (inner, cls = '') => `<div class="stage so-stage ${cls}" style="--cover:url(${plateSrc(0)})">${inner}</div>`;
+  const stage = (inner, cls = '') => `<div class="stage so-stage ${cls}">${inner}</div>`;
 
   const startView = () => {
     const L = S.LEVELS[ctx.tier] || S.LEVELS.standard;
-    return `<div class="stack">${ctx.hud([chip(), 'A new season'])}
+    return `<div class="stack">${ctx.hud([chip()], { title: 'A new season' })}
     ${stage(`
       <div class="so-card">
         <div class="eyebrow">Market Row · eight weeks</div>
@@ -194,7 +195,7 @@ export function stallGame(ctx, seed) {
     const isSel = (k, id) => { const r = rs[sel]; return r && r[0] === k && r[1] === id; };
     const cal = S.calendar(s).filter((e) => !e.past);
     const jarPct = Math.min(100, Math.round(((s.owned ? sum.goal : s.jar + sum.jar) / sum.goal) * 100));
-    return `<div class="stack">${ctx.hud([chip(), `Week ${info.n} of ${info.of}`, `Box ${M(s.cash)}`, s.owned ? `${esc(S.GOALS[s.goal].id === 'cart' ? 'Cart' : 'Sign')} ✓` : `Jar ${M(s.jar)}`])}
+    return `<div class="stack">${ctx.hud([chip(), s.owned ? `${esc(S.GOALS[s.goal].id === 'cart' ? 'Cart' : 'Sign')} ✓` : `Jar ${M(s.jar)}`], { title: `Week ${info.n} of ${info.of} · plan`, prog: [info.n - 1, info.of, `Week ${info.n} of ${info.of}`], pill: M(s.cash), pillLabel: 'in the box' })}
     ${stage(`
       <div class="so-card so-ahead">
         <div class="eyebrow">The week ahead</div>
@@ -245,7 +246,7 @@ export function stallGame(ctx, seed) {
         ${flash ? `<p class="small so-warn">${esc(flash)}</p>` : ''}
       </div>
       <div class="so-btns">
-        <button class="btn wide" data-act="soOpen">Open the stall · market day →</button>
+        <button class="btn wide" data-act="soOpen">Open the stall ${kbd('Enter')}</button>
         <button class="btn ghost wide" data-act="soAuto">Auto-serve today · it costs a little goodwill</button>
       </div>
       <p class="hint">↑↓ pick a row · ←→ change it · 1–${L.products.length} jump to a product · ⏎ open the stall · A auto-serve</p>`)}
@@ -256,7 +257,7 @@ export function stallGame(ctx, seed) {
     const s = sea(), st = day.st, d = s.day, ids = S.level(s).products;
     const front = st.q[0], more = st.q.slice(1, 4), waiting = st.q.length - 1 - more.length;
     const busy = st.restock > 0;
-    return `<div class="stack">${ctx.hud([chip(), `<span id="soTime">${Math.max(0, Math.ceil((st.len - st.t) / 1000))}</span>s`, `took ${M(st.takings)}`, `served ${st.served}`, `lost ${st.lost}`])}
+    return `<div class="stack">${ctx.hud([chip(), `<span id="soTime">${Math.max(0, Math.ceil((st.len - st.t) / 1000))}</span>s`, `served ${st.served}`, `lost ${st.lost}`], { title: `Week ${d.week + 1} · market day`, pill: M(st.takings), pillLabel: 'taken' })}
     ${stage(`
       <div class="so-mkt">
         ${BLD.stall ? `<img class="so-stall" src="${BLD.stall.src}" alt="Your stall on Market Row" width="${BLD.stall.w}" height="${BLD.stall.h}">` : ''}
@@ -290,7 +291,7 @@ export function stallGame(ctx, seed) {
     const sc = row.score.parts;
     const last = s.phase === 'done';
     const lines = Object.entries(row.lines);
-    return `<div class="stack">${ctx.hud([chip(), `Week ${row.n} of ${S.WEEKS}`, 'The ledger'])}
+    return `<div class="stack">${ctx.hud([chip()], { title: `Week ${row.n} of ${S.WEEKS} · the ledger`, prog: [row.n, S.WEEKS, `Week ${row.n} of ${S.WEEKS} done`], pill: `${row.score.total}`, pillLabel: 'of 10' })}
     ${stage(`
       <div class="so-card so-ledger">
         <div class="eyebrow">Week ${row.n} · the ledger page</div>
@@ -322,18 +323,20 @@ export function stallGame(ctx, seed) {
         ${row.auto ? '<p class="small muted">Auto-served: everyone was served, and a few people noticed nobody was really there. A little less goodwill next week.</p>' : ''}
       </div>
       <p class="small so-pay">${wage.capped ? esc(ctx.cappedLine) : wage.paid ? `Earned ${money(wage.paid)} for the week, straight into your wallet.` : 'Nothing was sold, so nothing was earned this week.'}</p>
-      <button class="btn wide" data-act="soNext">${last ? 'See the season →' : `On to week ${row.n + 1} →`}</button>`)}
+      <button class="btn wide" data-act="soNext">${last ? 'See the season' : `On to week ${row.n + 1}`} ${kbd('Enter')}</button>`)}
     </div>`;
   };
 
   const doneView = () => {
     const s = sea(), m = (ended && ended.m) || S.summary(s), keep = (ended && ended.keep) || (K().keepsakes || []).find((k) => k.kind === 'season' && k.key === 'season:' + s.seed + ':' + s.tier), pc = pctOk(K());
     const g = S.GOALS[s.goal];
-    return `<div class="stack">${ctx.hud([chip(), 'The season'])}
-    ${stage(`
-      <div class="so-card">
-        <div class="eyebrow">Eight weeks on Market Row</div>
-        <h2 class="so-title">${m.goal ? `${esc(g.name)}, in week ${m.goalWeek + 1}` : `The jar reached ${M(s.jar)} of ${M(S.goalPrice(s))}`}</h2>
+    const per = m.weeks ? Math.round((m.score / m.weeks) * 10) / 10 : 0;
+    return `<div class="stack">${ctx.hud([chip()], { title: 'The season' })}
+    ${kitEnd({ look: 'so', head: m.goal ? `${esc(g.name)}, in week ${m.goalWeek + 1}` : `The jar reached ${M(s.jar)} of ${M(S.goalPrice(s))}`,
+      big: String(per), of: 'of 10<br>a week',
+      sub: `Your decisions, week by week: margin kept, waste kept low, a buffer, fair prices, the jar. ${m.brokeWeeks ? `Broke on ${m.brokeWeeks} market morning${m.brokeWeeks === 1 ? '' : 's'}.` : 'Never broke on a market morning.'}`,
+      pay: payPill('Paid week by week', true),
+      body: `<div class="gk-panel so-card">
         <div class="slip big so-slip">
           <div class="slip-line"><span>Nana's float at the start</span><i></i><span class="tabnum">${M(m.start)}</span></div>
           <div class="slip-line"><span>Takings, eight weeks</span><i></i><span class="tabnum">${M(m.takings)}</span></div>
@@ -344,19 +347,15 @@ export function stallGame(ctx, seed) {
           ${m.owed ? `<div class="slip-line"><span>Still owed on it</span><i></i><span class="tabnum">−${M(m.owed)}</span></div>` : ''}
           <div class="slip-line total"><span>${m.change >= 0 ? 'More than you started with' : 'Less than you started with'}</span><i></i><b class="tabnum${m.change < 0 ? ' so-neg' : ''}">${m.change >= 0 ? '+' : ''}${M(m.change)}</b></div>
         </div>
-        <p class="small">${S.keptOfTen(m.profit, m.takings) > 0 ? `${ten(S.keptOfTen(m.profit, m.takings))} kept from every ${ten(10)} taken` : 'Nothing kept from what was taken, once the costs were paid'}${pc && m.margin > 0 ? ` (${pct(m.margin)})` : ''}. ${m.brokeWeeks ? `Broke on ${m.brokeWeeks} market morning${m.brokeWeeks === 1 ? '' : 's'}.` : 'Never broke on a market morning.'}</p>
+        <p class="small">${S.keptOfTen(m.profit, m.takings) > 0 ? `${ten(S.keptOfTen(m.profit, m.takings))} kept from every ${ten(10)} taken` : 'Nothing kept from what was taken, once the costs were paid'}${pc && m.margin > 0 ? ` (${pct(m.margin)})` : ''}.</p>
         ${keep ? `<div class="eyebrow" style="margin-top:8px">Kept for your Collection</div>${seasonSlip(keep, true)}` : m.goal ? '' : '<p class="small muted">A season with its goal is kept on your Collection shelf. This one goes in the ledger instead.</p>'}
-      </div>
-      ${say(m.change >= 0 && m.goal ? 'nana' : 'bea', m.change >= 0 && m.goal
+      </div>`,
+      say: say(m.change >= 0 && m.goal ? 'nana' : 'bea', m.change >= 0 && m.goal
         ? 'Eight weeks of small decisions, and the stall paid for its own cart. That is a business.'
         : m.change >= 0 ? 'The stall made money. Next season, decide what it is saving for in week one.'
-        : 'Busy weeks and a lighter box. Look back at the ledger pages: the costs are where it went.')}
-      <p class="practised"><b>You practised:</b> running a stall over weeks: stock, prices and waste — and that busy is not the same as profitable</p>
-      ${ctx.endGoals()}
-      <div class="so-btns">
-        <button class="btn wide" data-act="soNew">Start a new season</button>
-        <button class="btn ghost wide" data-act="gquit">Back to Play</button>
-      </div>`)}
+        : 'Busy weeks and a lighter box. Look back at the ledger pages: the costs are where it went.'),
+      practised: '<p class="practised"><b>You practised:</b> running a stall over weeks: stock, prices and waste — and that busy is not the same as profitable</p>',
+      goals: ctx.endGoals(), againAct: 'soNew', againLabel: 'A new season' })}
     </div>`;
   };
 

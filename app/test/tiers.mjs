@@ -124,7 +124,9 @@ ok(arcadeIds.every((id) => !('par' in S(id)) || S(id).par > 0) && AR.ARCADE_TIER
   const sc = (t, mode) => { AR.startGame('sc', 5, t); const g = R.game; g.act('scMode', mode); return g; };
   const [ne, ns, nt] = T.map((t) => sc(t, 'nw')), [se, ss_, st_] = T.map((t) => sc(t, 'ss')), [be, bs, bt] = T.map((t) => sc(t, 'bb'));
   AR.quitGame();
-  ok(ne.view().includes('1 / 8') && ns.view().includes('1 / 12') && se.view().includes('1 / 6') && ss_.view().includes('1 / 10') && be.view().includes('1 / 5') && bs.view().includes('1 / 6'),
+  /* the round's length is read off the kit's progress blocks (gamekit.js prog): one block a card, and its label */
+  const len = (g, n) => new RegExp(`class="gk-prog" role="img" aria-label="[^"]*1 of ${n}"`).test(g.view()) && (g.view().match(/class="gk-prog"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1].split('<i').length - 1 === n;
+  ok(len(ne, 8) && len(ns, 12) && len(se, 6) && len(ss_, 10) && len(be, 5) && len(bs, 6),
     'Smart Choices: Easy is eight cards, six messages, five shelves; Standard twelve, ten, six');
   ok(/class="tclock"/.test(nt.view()) && /class="tclock"/.test(st_.view()) && !/class="tclock"/.test(ns.view()) && !/class="tclock"/.test(ss_.view()), 'Smart Choices on Tricky shows a draining clock on cards and messages; Standard has none');
   ok(T.every((t, i) => [ne, ns, nt][i].st.deck.filter((c) => c.a === 'both').length === SC_K[t].nw.both && [ne, ns, nt][i].st.deck.filter((c) => c.a === 'both').every((c) => c.chips.length === SC_K[t].nw.chips)),

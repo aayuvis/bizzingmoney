@@ -27,6 +27,7 @@ import { monthPlanner, MP_TIERS, MP_GOALS } from './monthplanner.js';
 import { NEEDS, SS_EXAMPLES } from './smartsim.js';
 import { CC, CC_MAX, ccYear, ccBands, ccClose, ccScore } from './climbsim.js';
 import { trainStyle } from './trainstyle.js';
+import { LOOKS, lookOf, heroImg, heroSrc, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
 
 import { GAMES, GAME_ACTS, COVER_ALIAS, GROUP } from './gamelist.js';
 
@@ -42,9 +43,10 @@ const COVER_OF = Object.assign({ so: 'sr' }, COVER_ALIAS);
 const coverOf = (id) => COVERS[id] || COVERS[COVER_OF[id]] || (id === 'sb' ? { src: plateSrc(2) } : null);
 
 export function viewArcade() {
-  if (R.gameIntro) return introView(R.gameIntro);
-  /* the game's own painting sits behind its play screen */
-  if (R.game) { const art = current && coverOf(current); return `<div class="gplay"${art ? ` style="--cover:url(${art.src})"` : ''}>${R.game.view()}</div>`; }
+  kitStyle();
+  if (R.gameIntro) return `<div class="gk gintro-stage" data-look="${lookOf(R.gameIntro)}">${introView(R.gameIntro)}</div>`;
+  /* the game is the whole screen, in its own colour with its own character (gamekit.js LOOKS) */
+  if (R.game) { const lk = lookOf(R.game.id) || lookOf(current); return `<div class="gplay gk" data-look="${lk}" data-gk="${esc(R.game.id || current || '')}" style="--hero:url(${heroSrc(lk)})">${R.game.view()}</div>`; }
   const c = K();
   /* a cover per game — a painting when tools/art has drawn it, the game's
      own tint until then — with the words on a veil across the bottom */
@@ -344,25 +346,28 @@ export function goalList(table, c, id, earned = null) {
 const endGoals = () => (lastGoals && lastGoals.id === current && R.game && R.game.id === current
   ? goalList(ARCADE_GOALS[current], K(), current, lastGoals.list) : '');
 
+/* F3 · every game opens on its start page, in its look: the name over its character, three
+   lines of how, the level, and ONE button (Enter where there is a keyboard). */
 export function introView(id) {
-  const g = GAMES.find((x) => x.id === id) || { name: id, keys: '' }, art = coverOf(id), how = HOW[id] || [];
+  const g = GAMES.find((x) => x.id === id) || { name: id, keys: '' }, how = HOW[id] || [];
   const c = K(), tiers = ARCADE_TIERS[id], tier = tierOf(c, id);
   const says = tiers ? Object.fromEntries(TIER_IDS.map((t) => [t, tiers[t].says])) : null;
   return `<div class="stack">
-    <section class="gintro" style="${art ? `--cover:url(${art.src})` : ''}" aria-labelledby="gi-h">
-      <span class="cv-veil"></span>
-      <div class="gi-body"><span class="eyebrow">How to play</span><h1 id="gi-h">${esc(g.name)}</h1>
-        <ol>${how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>
-        ${g.keys ? `<span class="pill">${esc(g.keys)}</span>` : ''}</div>
-    </section>
-    ${tiers ? `<div class="card gilevel" style="box-shadow:none">
-      <div class="row"><span class="eyebrow grow">Level</span><span class="small muted">1 2 3 to pick</span></div>
-      ${tierPicker(tier, 'gTier', id + ':', says)}
-      <p class="small muted tierpar">Every level pays the same for the same care — a harder one is a challenge, not a bigger wage.</p>
-      ${goalList(ARCADE_GOALS[id], c, id)}
-    </div>` : ''}
-    <button class="btn wide" data-act="gbegin" data-arg="${id}" style="min-height:52px;font-size:17px">Start${tiers ? ' on ' + TIER_NAME[tier] : ''} →</button>
-    <button class="btn ghost wide" data-act="gback">Back to Play</button></div>`;
+    ${top({ title: '', exitAct: 'gback', exitLabel: 'Back to Play' })}
+    <section class="gk-start" aria-labelledby="gi-h">
+      <div class="gintro" data-look="${lookOf(id)}">
+        <h1 id="gi-h" class="gk-big">${esc(g.name)}</h1>
+        <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
+        <ol>${how.map((h, i) => `<li><span class="k">${i + 1}</span><span>${esc(h)}</span></li>`).join('')}</ol>
+      </div>
+      ${tiers ? `<div class="card gilevel">
+        <div class="row"><span class="eyebrow grow">Level</span><span class="small muted kbdonly">1 2 3 to pick</span></div>
+        ${tierPicker(tier, 'gTier', id + ':', says)}
+        <p class="small muted tierpar">Every level pays the same for the same care — a harder one is a challenge, not a bigger wage.</p>
+        ${goalList(ARCADE_GOALS[id], c, id)}
+      </div>` : ''}
+      <button class="gk-btn" data-act="gbegin" data-arg="${id}">Start${tiers ? ' on ' + TIER_NAME[tier] : ''} ${kbd('Enter')}</button>
+    </section></div>`;
 }
 /* the picker's own action: arcade.js registers it, so the level is remembered on the child */
 on('gTier', (arg) => {
@@ -376,6 +381,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('keydown', (e) => {
     if (!R.gameIntro || R.game || R.overlay || e.defaultPrevented) return;
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
+    if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); const id = R.gameIntro; R.gameIntro = null; startGame(id); R.render(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); R.gameIntro = null; R.render(); return; }
     const n = ['1', '2', '3'].indexOf(e.key);
     if (n >= 0 && ARCADE_TIERS[R.gameIntro]) { e.preventDefault(); setTier(K(), R.gameIntro, TIER_IDS[n]); if (R.s) sim.save(R.s); sfx.click(); R.render(); }
   });
@@ -387,7 +394,7 @@ export function startGame(id, seed, tier) {
   curSeed = seed != null ? seed : playSeed();
   const f = { cr: changeRush, sc: (sd) => smartChoices(trainKit('sc', 'Smart Choices'), sd), mp: (sd) => monthPlanner(trainKit('mp', 'Month Planner'), sd),
     cc: compoundClimb, sr: stallRush, st: marketStorm,
-    mc: marketCup, sb: (sd) => saveBorrow(sbKit(), sd), mn: (sd) => mainStreet({ seed: sd, baseExp: knobs('mn').baseExp, chip: tierChip, goals: endGoals, foot: (won) => endFoot(won), endKey,
+    mc: marketCup, sb: (sd) => saveBorrow(sbKit(), sd), mn: (sd) => mainStreet({ seed: sd, baseExp: knobs('mn').baseExp, chip: tierChip, goals: endGoals, foot: (won) => endFoot(won), endKey, hud, end: (o) => arcEnd(o),
       /* Main Street pays through the same door as every other game (§1.1, §2.9): the cap counts it */
       onFinish: (run) => roundEnd('mn', run, 'Main Street') }) }[id];
   if (id === 'so') return startStall(curSeed);
@@ -429,10 +436,16 @@ export function quitGame() { if (R.game && R.game.stop) R.game.stop(); R.game = 
 /* the level chip every game's HUD carries */
 const tierChip = () => `<span class="tierchip" data-tier="${curTier}">${TIER_NAME[curTier]}</span>`;
 
-export function hud(bits) {
-  /* an empty bit is no chip at all (audit v4: an empty chip after '120cm wide') */
-  return `<div class="hud">${bits.filter((b) => b != null && String(b).replace(/<[^>]*>/g, '').trim()).map((b) => `<span class="box">${b}</span>`).join('')}
-    <span class="grow"></span><button class="btn ghost sm" data-act="gquit">Leave</button></div>`;
+/* the top row of every game (gamekit.js top): the one X to leave · the game's name, and how far
+   along · one number. `bits` are the small chips under the name (the level chip among them). */
+export function hud(bits, o = {}) {
+  const id = (R.game && R.game.id) || current;
+  const title = o.title != null ? o.title : esc(gameName(id));   /* a title given is HTML, escaped by its caller */
+  return top({ title, prog: o.prog || null, pill: o.pill, pillLabel: o.pillLabel || '', chips: bits || [] });
+}
+export function gameName(id) {
+  const lk = lookOf(id), g = GAMES.find((x) => x.id === id);
+  return g ? g.name : LOOKS[lk] ? LOOKS[lk].name : 'Play';
 }
 /* §1.1 · `n` is in PRICE UNITS. This is the one place a wage meets the currency:
    price() runs here, once, and nowhere upstream of it (test/economy.mjs). */
@@ -458,37 +471,58 @@ export function payLine(won, capped, capLine = CAPPED_LINE) {
       : 'Nothing earned this round: the wage follows how the round went against par.';
 }
 export function practisedLine(text) { return text ? `<p class="practised"><b>You practised:</b> ${esc(text)}</p>` : ''; }
+/* the pay on an end card, said once: the pill (what this round paid), and the sentence under it */
+function payBits(won, capped, capLine = CAPPED_LINE) {
+  return { pay: won > 0 ? payPill(`+${money(won)}`) : payPill(capped ? 'Practice round' : 'Nothing paid', true),
+    paid: `<p class="small muted endpay">${payLine(won, capped, capLine)}</p>` };
+}
 function endFoot(won, extra = '') {
   return `${practisedLine(curPractised || (current && PRACTISED[current]))}${offerHtml()}${endGoals()}
     <p class="small muted endpay">${payLine(won, lastCapped)}${extra ? ' ' + extra : ''}</p>`;
 }
-/* `o` lets a caller that is not an arcade game (a job shift) speak for itself:
-   { id: null, practised, capped, capLine } — never the last arcade game's words */
-export function endCard(em, title, sub, wage, line, who, o = null) {
-  /* §14 · a finish screen names what was practised and the child's own best — never
-     anyone else's. Pip cheers a good round and thinks about a hard one; the child's
-     own face is on it (J6). The best is the first number of the result, kept per game. */
-  const c = K(), own = o ? o.id : current, n = (String(title).replace(/<[^>]+>/g, '').match(/-?\d+/) || [])[0];
-  let best = null, isNew = false;
-  if (own && n != null) {
+/* the child's own best, kept per game: the first number of the score */
+function bestOf(own, n) {
+  const c = K(); let best = null, isNew = false;
+  if (own && n != null && Number.isFinite(+n)) {
     if (!c.bests) c.bests = {};
     const prev = c.bests[own];
     if (prev == null || +n > prev) { isNew = prev != null; c.bests[own] = +n; }
     best = c.bests[own];
   }
-  /* the first argument is the mood: one of Pip's poses, or a drawn thing for a
-     good round (🏅 🎯 🪙 …). Never a face and never a skull (audit v4, N4) —
-     a hard round is Pip thinking, a ruinous one is Pip's 'oops'. */
-  const pose = PIP_POSES.includes(em) ? em : em === '📉' ? 'think' : 'cheer';
-  return `<div class="stage endcard" style="justify-content:center;text-align:center">
-    <div class="endfig">${pipPose(pose, 104)}<span class="endav">${kidBadge(c, 56)}</span></div>
-    <h2>${esc(title)}</h2>
-    ${sub ? `<p class="endkey">${sub}</p>` : ''}
-    ${best != null ? `<p class="endbest">${isNew ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best}</b></p>` : ''}
-    ${line ? say(who || 'pip', line) : ''}
-    ${o ? `${practisedLine(o.practised)}${o.offer || ''}<p class="small muted endpay">${payLine(wage, o.capped, o.capLine)}</p>` : endFoot(wage)}
-    <button class="btn wide" data-act="gquit">Back to Play</button></div>`;
+  return best != null ? `<p class="endbest">${isNew ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best}</b></p>` : '';
 }
+/* ONE end card for every game (gamekit.js endCard): the score is the biggest thing, then what
+   it paid, the cast's line, "You practised", the level offer and the goals, Play again and Done.
+   `title` is the score ("7 of 10", "12 exact"); its first number is the big one.
+   `o` lets a caller that is not an arcade game (a job shift) speak for itself:
+   { id: null, practised, capped, capLine } — never the last arcade game's words */
+export function endCard(em, title, sub, wage, line, who, o = null) {
+  const own = o ? o.id : current, t = String(title).replace(/<[^>]+>/g, '');
+  const m = t.match(/^\s*(-?[\d,]+)\s*(.*)$/), big = m ? m[1] : t, of = m ? m[2] : '';
+  const n = (t.match(/-?\d+/) || [])[0];
+  /* the first argument is the mood: a hard round reads as "Round done", a ruinous one as "Wiped out" */
+  const head = em === 'oops' ? 'Wiped out' : em === 'think' || em === '📉' ? 'Round done' : 'Well played';
+  const capped = o ? o.capped : lastCapped, pb = payBits(wage, capped, (o && o.capLine) || undefined);
+  return kitEnd({ look: own || current, head, big, of: esc(of), sub,
+    best: bestOf(own, n), pay: pb.pay, say: line ? say(who || 'pip', line) : '',
+    body: o && o.body ? o.body : '',
+    practised: o ? practisedLine(o.practised) : practisedLine(curPractised || (current && PRACTISED[current])),
+    offer: o ? (o.offer || '') : offerHtml(), goals: o ? (o.goals || '') : endGoals(), paid: pb.paid,
+    again: o && o.again === false ? false : true, againAct: o && o.againAct, againArg: o && o.againArg, doneAct: o && o.doneAct, done: o && o.done });
+}
+/* the arcade's own end card with a body of its own (the Cup's table, the storm's plan): the same
+   card, the same order — the score biggest, then the pay, the line, the practised line, the offer */
+export function arcEnd(o) {
+  const pb = payBits(o.won, lastCapped, o.capLine || undefined);
+  return kitEnd(Object.assign({ look: current, best: o.bestN != null ? bestOf(current, o.bestN) : '', pay: pb.pay, paid: pb.paid.replace('</p>', o.extra ? ' ' + o.extra + '</p>' : '</p>'),
+    practised: practisedLine(curPractised || (current && PRACTISED[current])), offer: offerHtml(), goals: endGoals() }, o));
+}
+/* Play again: the same game, the same level, a new seed — from the end card's alt button or R */
+export function playAgain() {
+  const id = current; if (!id || !R.game) return;
+  startGame(id, undefined, curTier); if (R.render) R.render();
+}
+on('gAgain', () => playAgain());
 /* ══ 6 · THE MARKET CUP ═══════════════════════════════════════════════
    Ranked on cup score, not returns. A leaderboard sorted by return alone
    would tell a child the luckiest single bet was the best decision, which
@@ -589,8 +623,9 @@ function marketCup(seed) {
 
     st.bots['Boring Bella'] = Math.round(st.bots['Boring Bella'] * (1 + row.basket));
 
+    st.last = { row, gain: st.me - st.log[st.log.length - 2], spread: effective() };
     st.round++;
-    if (st.round >= ROUNDS) finish(); else sfx.click();
+    if (st.round >= ROUNDS) finish(); else { if (st.last.spread >= 4) sfx.good(); else sfx.click(); }
     R.render();
   };
   const finish = () => {
@@ -640,58 +675,54 @@ function marketCup(seed) {
         const head = top && !tie ? 'You won the Cup'
           : tie ? `${st.place === 1 ? 'Joint first' : 'Joint ' + st.place + ['st', 'nd', 'rd', 'th'][Math.min(st.place - 1, 3)]}: a tie with ${st.tiedWith.join(' and ')}`
             : st.place + ' of 4';
-        return `<div class="stack">${hud(['Cup over', tierChip()])}
-          <div class="stage">
-            <div style="text-align:center"><div class="endico">${top && !tie ? ico('trophy', '🏆', 48) : ico('rosette', '🎗️', 48)}</div>
-            <h2>${esc(head)}</h2>
-            <p class="muted">Cup score ${sc.total} · ended on ${st.me} from ${START}.</p></div>
-            <div class="lead">
+        return `<div class="stack">${hud([tierChip()], { title: 'The Market Cup' })}
+          ${arcEnd({ won: st.won, head: esc(head), big: sc.total, of: 'cup<br>score', bestN: sc.total,
+            sub: `Ended on ${st.me} from ${START}. The cup counts the spread and the nerve, not the money alone.`,
+            body: `<div class="gk-panel cuptable"><div class="lead">
               ${st.table.map((row) => `<div class="leadrow ${row.who === 'You' ? 'me' : ''}">
                 <span>${row.place}${st.table.filter((x) => x.place === row.place).length > 1 ? '=' : ''}</span>
                 <span>${esc(row.who)}<br><span style="font-weight:600;font-size:11.5px;opacity:.75">
                   ${row.sc.ret >= 0 ? '+' : ''}${row.sc.ret} return · ${row.sc.div} spread · ${row.sc.steady} nerve</span></span>
                 <span class="p" style="font-size:17px">${row.sc.total}</span></div>`).join('')}
-            </div>
-            <p class="small muted">${st.byReturn === st.table[0].who
-              ? `Ranked on cup score. <b>${esc(st.byReturn)}</b> also finished top on money alone this time — but it is the spread and the nerve that the cup counts.`
-              : `Ranked on cup score. On money alone <b>${esc(st.byReturn)}</b> finished top — which is exactly why money alone is not the scoreboard.`}</p>
-            <div class="card" style="box-shadow:none">
-              <div class="eyebrow">Your cup score — and this is the part that matters</div>
-              <div class="grid3" style="margin-top:8px">
+              </div>
+              <p class="small muted" style="margin:10px 0 0">${st.byReturn === st.table[0].who
+                ? `Ranked on cup score. <b>${esc(st.byReturn)}</b> also finished top on money alone this time — but it is the spread and the nerve that the cup counts.`
+                : `Ranked on cup score. On money alone <b>${esc(st.byReturn)}</b> finished top — which is exactly why money alone is not the scoreboard.`}</p>
+              <div class="grid3 cupparts" style="margin-top:10px">
                 <div><div class="small muted">Return</div><div style="font-weight:800">${sc.ret >= 0 ? '+' : ''}${sc.ret}</div></div>
                 <div><div class="small muted">Spread out</div><div style="font-weight:800">${sc.div}</div></div>
                 <div><div class="small muted">Kept your nerve</div><div style="font-weight:800">${sc.steady}</div></div>
-              </div>
-              <div class="sep" style="margin:10px 0"></div>
-              <div class="row"><span class="grow" style="font-weight:800">Total</span><span class="big" style="font-size:22px">${sc.total}</span></div>
-            </div>
+              </div></div>
             ${cupTrend(st.record)}
-            ${cupSeason(season, st.record)}
-            ${tie && st.tiedWith.includes('Boring Bella')
+            ${cupSeason(season, st.record)}`,
+            say: tie && st.tiedWith.includes('Boring Bella')
               ? say('bea', 'You did exactly what Bella did, and you finished exactly where she did. That is a tie, not a win: the cup is about whether your own choices beat hers.')
               : say(st.table[0].who === 'Boring Bella' ? 'bea' : 'bo',
                 st.table[0].who === 'Boring Bella'
                   ? 'Bella bought the whole basket in week one and then went home. She does that every season, and she is very hard to beat.'
-                  : `You beat Bella this time.${beatLine(st.record)} Run another six weeks and see whether that keeps happening — that question <b>is</b> the game.`)}
-            ${endFoot(st.won, 'Fictional companies, real market behaviour, nothing here is advice.')}
-            <button class="btn wide" data-act="gquit">Back to Play</button>
-          </div></div>`;
+                  : `You beat Bella this time.${beatLine(st.record)} Run another six weeks and see whether that keeps happening — that question <b>is</b> the game.`),
+            extra: 'Fictional companies, real market behaviour, nothing here is advice.' })}</div>`;
       }
+      const lw = st.last, sp = effective();
+      const move = (x) => `<span class="cupmv ${x >= 0 ? 'up' : 'down'}">${x >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(x * 100))}%</span>`;
       return `<div class="stack">
-        ${hud([tierChip(), `Week ${st.round + 1} / ${ROUNDS}`, `${st.me}`, `cash ${cash()}%`])}
-        <div class="stage">
-          <p class="small muted">Split 100% across what you fancy. What you leave in cash is safe and grows by nothing.</p>
+        ${hud([tierChip(), `cash ${cash()}%`], { title: `Week ${st.round + 1} of ${ROUNDS}`, prog: [st.round, ROUNDS, `Week ${st.round + 1} of ${ROUNDS}`], pill: st.me, pillLabel: 'yours' })}
+        <div class="stage cupstage">
+          ${lw ? `<div class="gk-panel cuplast" role="status"><b>Week ${st.round}:</b> ${lw.gain >= 0 ? `your money grew by ${lw.gain}` : `your money fell by ${-lw.gain}`}. ${lw.spread >= 4 ? 'You were spread across the whole town.' : lw.spread ? `Spread across ${lw.spread} of 4 — a fall in one shop hits harder.` : 'All in one place, or in cash.'}</div>`
+            : '<p class="small muted">Split 100% across what you fancy. What you leave in cash is safe and grows by nothing.</p>'}
           <div class="alloc">
             ${ASSETS.map((a, i) => `<div class="alrow ${i === st.sel ? 'sel' : ''}" data-act="mcSel" data-arg="${a.id}" role="button" tabindex="0">
-              <div><b class="row" style="font-size:14px;gap:6px">${ico(a.em, a.em, 18)} ${esc(a.name)}</b>
+              <div><b class="row" style="font-size:14px;gap:6px">${ico(a.em, a.em, 18)} ${esc(a.name)}${lw ? move(lw.row[a.id]) : ''}</b>
                 <div class="small muted">${a.kind === 'fund' ? 'a slice of every shop' : a.kind === 'steady' ? 'slow and dull' : a.kind === 'growth' ? 'growing, bumpy' : 'anybody’s guess'}</div></div>
               <div class="stepper">
                 <button data-act="mcAdj" data-arg="${a.id}:-10" aria-label="less ${esc(a.name)}">−</button>
                 <span class="n">${st.alloc[a.id]}%</span>
                 <button data-act="mcAdj" data-arg="${a.id}:10" aria-label="more ${esc(a.name)}">+</button></div></div>`).join('')}
           </div>
-          ${sparkline(st.log, 300, 40, 'var(--action)')}
-          <button class="btn wide" data-act="mcNext">Play the week →</button>
+          <div class="cupspread" aria-label="Spread out: ${sp} of 4"><span>Spread out</span>${[0, 1, 2, 3].map((k) => `<i class="${k < sp ? 'on' : ''}"></i>`).join('')}<b>${sp} of 4</b></div>
+          <div class="gk-panel cupline">${sparkline(st.log, 300, 40, 'var(--ink)')}</div>
+          <div class="grow"></div>
+          <button class="btn wide" data-act="mcNext">Play the week ${kbd('Enter')}</button>
           <p class="hint">Arrows to move and change, Enter to play the week. Or just tap.</p>
         </div></div>`;
     },
@@ -719,6 +750,8 @@ function warmFonts() {
    estimate: every five years, before the climb goes on, drag the marker to where a STEADY
    charge would take the tower in five more years — scored by closeness, then the bands. */
 export { ccYear };
+/* a hold this long or longer, and no longer than the band, is a steady one (the juice reads it) */
+export const CC_STEADY_LO = 30;
 function compoundClimb(seed = 8821) {
   trainStyle();
   const kn = knobs('cc');
@@ -787,10 +820,15 @@ function compoundClimb(seed = 8821) {
       fxl.pop(TX, Math.max(76, y1 - 58), pct, { color: '#B23A2E', size: 24, life: 1100, key: 'year' });
     } else {
       fxl.pop(TX, Math.max(76, yOf(st.money) - 58), pct, { color: '#127A43', size: 24, life: 1100, key: 'year' });
-      fxl.burst(TX, yOf(st.money), { n: 10 + Math.round(actual * 90), speed: 0.2, colors: ['#FFF3C4', '#F0B429', '#FFFFFF'] });
     }
+    /* the juice follows the DECISION, never the year's luck (docs/12 rule 3): a steady charge is
+       celebrated whether its year went up or down, and a greedy one never is, however tall it grew */
+    const steadyHold = st.charge >= CC_STEADY_LO && st.charge <= CC.BAND;
+    st.lastSteady = steadyHold;
+    if (steadyHold) { fxl.burst(TX, Math.max(60, yOf(st.money) - 20), { n: 14, speed: 0.2, colors: ['#FFF3C4', '#F0B429', '#FFFFFF'] });
+      fxl.pop(TX + 92, Math.max(70, yOf(st.money) - 28), 'Steady', { color: '#14161A', size: 18, life: 1000, key: 'steady' }); }
     if (st.money < CC.RUIN) { st.ruined = true; sfx.bad(); endWith(1300); R.render(); return; }
-    if (actual < 0) sfx.bad(); else sfx.coin();
+    if (steadyHold) sfx.coin(); else if (actual < 0) sfx.bad(); else sfx.click();
     if (st.year >= YEARS) { endWith(st.money >= TARGET ? 2000 : 1100); }
     /* every five years, before the climb goes on: where would a steady charge take it? */
     else if (CC.CHECKS.includes(st.year)) st.asking = { at: st.year, from: st.money, est: Math.round(st.money) };
@@ -1103,7 +1141,7 @@ function compoundClimb(seed = 8821) {
       if (st.done) {
         const reached = st.money >= TARGET, sc = st.score;
         const tower = st.ruined ? `Wiped out in year ${st.year}.` : reached ? `${Math.round(st.money)} from ${START}: over the line.` : `${Math.round(st.money)} from ${START}: short of the line, and still ${(st.money / START).toFixed(1)}× what you started with.`;
-        return `<div class="stack">${hud(['Fifteen years', tierChip()])}
+        return `<div class="stack">${hud([tierChip()], { title: 'Fifteen years' })}
           ${endCard(st.ruined ? 'oops' : reached ? '🗼' : '📈', `${sc.points} of ${CC_MAX}`,
             `<span class="sbendsub">${esc(tower)}<br>Survived: ${sc.survived} · over the line: ${sc.target} · steady: ${sc.steady} · estimates: ${sc.estimate}</span>`,
             st.won,
@@ -1117,7 +1155,7 @@ function compoundClimb(seed = 8821) {
         : sh && st.year === sh.at + CC.AHEAD ? `<div class="ccyear ccest-said">Five years ago you said ${sh.est}; a steady charge would be about ${sh.mid}. Your tower: <b>${Math.round(st.money)}</b>.</div>` : '';
       const last5 = a ? st.hist[Math.max(0, st.hist.length - 1 - CC.AHEAD)] : 0;
       return `<div class="stack">
-        ${hud([tierChip(), `Year ${Math.min(YEARS, st.year + (a ? 0 : 1))} / ${YEARS}`, `${Math.round(st.money)}`, `target ${TARGET}`])}
+        ${hud([tierChip(), `line ${TARGET}`], { title: `Year ${Math.min(YEARS, st.year + (a ? 0 : 1))} of ${YEARS}`, prog: [st.year, YEARS, `Year ${Math.min(YEARS, st.year + 1)} of ${YEARS}`], pill: Math.round(st.money), pillLabel: 'tower' })}
         <div class="stage arcstage" style="min-height:0;padding:12px">
           <canvas id="ccCanvas" class="arccv" role="img" aria-label="${a ? 'Your coin tower, with the marker for your estimate' : 'Your coin tower, the target line and the years so far'}" style="width:100%;max-width:420px;margin:0 auto;height:auto;aspect-ratio:${W}/${H};display:block;touch-action:none"></canvas>
           ${a ? `<div class="gcard ccask"><span class="eyebrow">Year ${a.at} · before the climb goes on</span>
@@ -1126,17 +1164,19 @@ function compoundClimb(seed = 8821) {
               <div class="ccest"><button class="btn ghost" data-act="ccEstStep" data-arg="-1" aria-label="Lower">−</button>
                 <b id="ccEstN" class="tabnum" aria-live="polite">${a.est}</b>
                 <button class="btn ghost" data-act="ccEstStep" data-arg="1" aria-label="Higher">+</button></div>
-              <button class="btn wide" data-act="ccEst">Lock it in · Enter</button></div>
+              <button class="btn wide" data-act="ccEst">Lock it in <span class="kbd">Enter</span></button></div>
             <p class="hint">Drag the marker on the tower, or ↑ ↓ (Shift for big steps). Enter locks it in.</p>`
           : `${shownNow || (l ? `<div class="ccyear ${l.pct >= 0 ? 'up' : 'down'}">
             Year ${st.year}: <b>${l.pct >= 0 ? '+' : ''}${(l.pct * 100).toFixed(1)}%</b> · ${Math.round(l.before)} → ${Math.round(l.after)}</div>` : '')}
           <div>
             <div class="row"><span class="eyebrow grow">This year's growth</span>
               <span class="small muted">longer = more, and wilder</span></div>
-            <div class="bar ccbar" style="height:16px;margin-top:5px">
+            <div class="bar ccbar" style="height:18px;margin-top:5px">
+              <span class="ccband" style="left:${CC_STEADY_LO}%;width:${CC.BAND - CC_STEADY_LO}%" aria-hidden="true"></span>
               <i id="ccCharge" style="width:${st.charge}%;background:linear-gradient(90deg,var(--grow),var(--treasure) 55%,var(--spend))"></i></div>
+            <p class="small ccbandsay">Let go inside the marked band for a <b>steady</b> year${st.charges.length ? ` · steady years so far: <b class="tabnum">${st.charges.filter((c) => c >= CC_STEADY_LO && c <= CC.BAND).length} of ${st.charges.length}</b>` : ''}.</p>
           </div>
-          <button class="btn wide ccbtn" id="ccBtn" style="padding:18px" data-act="noop">HOLD TO GROW</button>
+          <button class="btn wide ccbtn" id="ccBtn" data-act="noop">Hold to grow ${kbd('Space')}</button>
           <p class="hint">Hold space, the button or the tower; let go to lock the year in. Steady beats spectacular — usually.</p>`}
         </div></div>`;
     },
@@ -1670,15 +1710,15 @@ function changeRush(seed = playSeed()) {
     },
     act(n, arg) { if (n === 'crLane') { st.lane = clamp(+arg, 0, LANES - 1); lanes(); } },
     view() {
-      if (st.done) return `<div class="stack">${hud(['Done', tierChip()])}
+      if (st.done) return `<div class="stack">${hud([tierChip()])}
         ${endCard(st.round > 4 ? '🏅' : '🪙', st.exact + ' exact', 'Score ' + st.score + ' · par ' + knobs('cr').par + ' on ' + TIER_NAME[curTier] + '.', st.won,
           'Overpaying is the one that costs you. A shop will take too much money all day long and never mention it.', 'mags')}</div>`;
       return `<div class="stack">
-        ${hud([tierChip(), `Need <b id="crNeed">${M(st.target)}</b>`, `Got <b id="crGot">${M(st.got)}</b>`, `Tries <b id="crLives">${Math.max(0, st.lives)}</b>`, `<span id="crTime">${Math.max(0, Math.ceil((LEN - st.t) / 1000))}</span>s`])}
+        ${hud([tierChip(), `Tries <b id="crLives">${Math.max(0, st.lives)}</b>`, `<span id="crTime">${Math.max(0, Math.ceil((LEN - st.t) / 1000))}</span>s`], { title: `Need <b id="crNeed">${M(st.target)}</b>`, pill: `<span id="crGot">${M(st.got)}</span>`, pillLabel: 'got' })}
         <div class="stage arcstage" style="min-height:0;padding:12px">
           <canvas id="crCanvas" class="arccv" role="img" aria-label="Coins falling in four lanes, and your purse" style="width:100%;max-width:400px;margin:0 auto;height:auto;aspect-ratio:${W}/${H};display:block;touch-action:none"></canvas>
-          <div class="choices crlanes" style="grid-template-columns:repeat(4,1fr);max-width:400px;margin:0 auto;width:100%">
-            ${[0, 1, 2, 3].map((i) => `<button class="btn ghost crlane" data-act="crLane" data-arg="${i}" aria-label="lane ${i + 1}" aria-pressed="${st.lane === i}">${i + 1}</button>`).join('')}
+          <div class="crlanes" style="display:grid;gap:10px;grid-template-columns:repeat(4,1fr);max-width:400px;margin:0 auto;width:100%">
+            ${[0, 1, 2, 3].map((i) => `<button class="gk-key crlane" data-act="crLane" data-arg="${i}" aria-label="lane ${i + 1}" aria-pressed="${st.lane === i}">${i + 1}</button>`).join('')}
           </div>
           <p class="hint"><span id="crMsg" aria-live="polite">${st.msg ? esc(st.msg) + ' · ' : ''}</span>Arrow keys, tap a lane, or drag. Stop at exactly the amount.</p>
         </div></div>`;
@@ -1845,7 +1885,7 @@ function marketStorm(seed = playSeed()) {
     view() {
       const co = def.co;
       if (st.phase === 'plan') {
-        return `<div class="stack">${hud([tierChip(), 'Before the storm'])}
+        return `<div class="stack">${hud([tierChip()], { title: 'Before the storm', prog: [st.rule ? st.why ? 2 : 1 : 0, 3, 'Write your plan: two choices, then the storm'] })}
           <div class="stage ststage stplanstage">
             <div class="gcard stcard"><div class="row" style="gap:10px">${ico(co.icon, '🏪', 34)}<div class="grow" style="text-align:left">
               <span class="eyebrow">You own a share of</span><h2 style="margin:2px 0 0;font-size:21px">${esc(co.name)}</h2></div></div>
@@ -1856,7 +1896,7 @@ function marketStorm(seed = playSeed()) {
             <div class="stq${st.why ? ' done' : st.rule ? ' now' : ''}"><span class="eyebrow">2 · Why did you buy it? Read the card</span>
               ${def.whys.map((x, i) => opt('stWhy', x.id, x.t, st.why === x.id, i + 1)).join('')}</div>
             ${st.rule && st.why ? `<div class="card stplan" style="box-shadow:none"><div class="eyebrow">Your plan, in your words</div><p class="stwords">“${esc(words())}”</p></div>` : ''}
-            <button class="btn wide" data-act="stGo" ${st.rule && st.why ? '' : 'disabled'}>Into the storm · Enter</button>
+            <button class="btn wide" data-act="stGo" ${st.rule && st.why ? '' : 'disabled'}>Into the storm <span class="kbd">Enter</span></button>
             <p class="hint">${!st.rule ? 'Press 1, 2 or 3 for when you would sell — or tap.' : !st.why ? 'Now 1, 2 or 3 for why you bought it. Backspace goes back.' : 'Nothing will sell unless you press SELL. Your plan says when.'}</p>
           </div></div>`;
       }
@@ -1869,15 +1909,13 @@ function marketStorm(seed = playSeed()) {
         const readLine = def.stops
           ? (s.read ? 'The headline said it had stopped making money, and you acted on it.' : st.sold ? 'You sold before the news said anything about the business.' : 'The headline said it had stopped making money, and you held anyway.')
           : (s.read ? 'Every headline about the business itself was ordinary; the rest was noise, and you let it be.' : 'The business was fine all the way through; the fall was the noise.');
-        return `<div class="stack">${hud(['Storm over', tierChip()])}
-          <div class="stage ststage" style="text-align:center;justify-content:center">
-            <div class="endico">${s.kept ? ico('mountain', '⛰️', 48) : ico('chartDown', '📉', 48)}</div>
-            <h2>${s.points} of ${STORM_PAR} · ${s.kept ? 'you kept to your plan' : 'you broke your plan'}</h2>
-            <p class="endkey">${def.stops ? `${esc(co.name)} really did stop making money in this one.` : `${esc(co.name)} was fine all along: the storm was the market's mood.`} Your rule: <b>${esc(ruleW ? ruleW.short : '')}</b>.</p>
-            <div class="goals stscore"><div class="eyebrow">What was scored · your decisions</div><ul>
+        return `<div class="stack">${hud([tierChip()], { title: 'Storm over' })}
+          ${arcEnd({ won: st.won, head: s.kept ? 'You kept to your plan' : 'You broke your plan', big: s.points, of: `of ${STORM_PAR}`, bestN: s.points,
+            sub: `${def.stops ? `${esc(co.name)} really did stop making money in this one.` : `${esc(co.name)} was fine all along: the storm was the market's mood.`} Your rule: <b>${esc(ruleW ? ruleW.short : '')}</b>.`,
+            body: `<div class="goals stscore"><div class="eyebrow">What was scored · your decisions</div><ul>
               ${mark(s.kept, keptLine, keptLine)}${mark(s.read, readLine, readLine)}
               ${mark(s.whyOk, 'Why you bought came off the card.', 'Why you bought was not on the card: the price and the crowd are not reasons the business gives.')}</ul></div>
-            <div class="card stmoney" style="box-shadow:none">
+            <div class="gk-panel stmoney">
               <div class="eyebrow">The money · shown, never scored</div>
               <div class="grid3" style="margin-top:6px">
                 <div><div class="small muted">You paid</div><div style="font-weight:800">${STORM_START}</div></div>
@@ -1885,20 +1923,18 @@ function marketStorm(seed = playSeed()) {
                 <div><div class="small muted">${st.sold ? 'You sold at' : 'You still own it at'}</div><div style="font-weight:800">${st.sold ? st.soldAt : st.endAt}</div></div>
               </div>
               <p class="small" style="margin-top:8px">A few months later it stood at <b>${def.after}</b>${st.sold ? ` — and you had ${st.soldAt}` : ''}. ${def.stops ? 'A business that stops making money rarely comes back.' : 'A fall is not a loss until you sell.'}</p>
-            </div>
-            ${say(s.kept ? 'nana' : 'bea', s.kept
+            </div>`,
+            say: say(s.kept ? 'nana' : 'bea', s.kept
               ? (st.sold ? 'You wrote down when you would sell, and when the news said so, you did. That is not panic; that is a plan.'
                 : def.stops ? 'You kept to your plan, and that counts. But the reason you bought stopped being true. A plan is for the noise; the news is about the business.'
                   : 'Sitting still while everyone shouts is the hardest thing in this whole subject, and your plan is what let you do it.')
-              : (st.sold ? 'I talked you into it, and I am always this certain, and I am wrong about half the time. Next storm, let your plan decide.' : 'The plan said sell and the plan was right. Holding is only brave when the business is still fine.'))}
-            ${endFoot(st.won, 'A fictional company, the town\'s own storm, nothing here is advice.')}
-            <button class="btn wide" data-act="gquit">Back to Play</button>
-          </div></div>`;
+              : (st.sold ? 'I talked you into it, and I am always this certain, and I am wrong about half the time. Next storm, let your plan decide.' : 'The plan said sell and the plan was right. Holding is only brave when the business is still fine.')),
+            extra: 'A fictional company, the town\'s own storm, nothing here is advice.' })}</div>`;
       }
       const sh = st.shout, freshShout = st.shoutN !== seenShout; seenShout = st.shoutN;
       const heads = st.news.slice(0, 2).map(head).join(''); seenNews = st.newsN;
       return `<div class="stack">
-        ${hud([tierChip(), `<span id="stTime">${Math.ceil((LEN - st.t) / 1000)}</span>s left`, `${esc(co.name)} <span id="stVal">${Math.round(st.val)}</span> / ${STORM_START}`])}
+        ${hud([tierChip(), `<span id="stTime">${Math.ceil((LEN - st.t) / 1000)}</span>s left`], { title: esc(co.name), pill: `<span id="stVal">${Math.round(st.val)}</span>`, pillLabel: `of ${STORM_START}` })}
         <div class="stage ststage" style="--panic:${(st.panic / 100).toFixed(3)}">
           <div>
             <div class="row"><span class="eyebrow grow">Panic</span>
@@ -1914,8 +1950,8 @@ function marketStorm(seed = playSeed()) {
             <p class="stwords">“${esc(words())}”</p>
           </div>
           <div class="grow"></div>
-          <div class="stacts"><button class="btn wide${st.panic >= 65 ? ' tempt' : ''}" style="background:var(--spend)" data-act="stSell">SELL</button>
-          <button class="btn ghost wide" data-act="stPlan" ${st.calmT > 0 ? 'disabled' : ''}>Re-read my plan · space</button></div>
+          <div class="stacts"><button class="btn wide stsell${st.panic >= 65 ? ' tempt' : ''}" data-act="stSell">Sell</button>
+          <button class="btn ghost wide" data-act="stPlan" ${st.calmT > 0 ? 'disabled' : ''}>Re-read my plan ${kbd('Space')}</button></div>
           <p class="hint">Nothing sells by itself. Read the news, read your plan, then decide.</p>
         </div></div>`;
     },

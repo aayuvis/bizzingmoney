@@ -225,7 +225,7 @@ export function saveBorrow(kit, seed = (Date.now() % 100000) | 0) {
         <div class="sbtype${h ? (h.ok ? ' ok' : ' no') : ''}" role="status" aria-live="polite" aria-label="Your total">
           <span class="sbcur">${esc(sign())}</span><b class="tabnum">${esc(st.typed || '')}</b>${h ? '' : '<i class="sbcaret" aria-hidden="true"></i>'}</div>
         ${h ? `<div class="sbhold ${h.ok ? 'ok' : 'no'}">${h.ok ? 'Spot on.' : `Not this time — you typed ${money(h.typed || 0)}.`} <b>${sumLine(a)}</b></div>
-          <button class="btn wide" data-act="sbCheck">Continue →</button>`
+          <button class="btn wide" data-act="sbCheck">Continue <span class="kbd">Enter</span></button>`
         : `${st.nudge ? '<p class="small sbnudge">Type a number first: the keys, or the pad.</p>' : ''}
           <div class="sbpad">${keys.map((k) => `<button class="sbkey" data-act="sbKey" data-arg="${k}" aria-label="${k === 'del' ? 'delete' : k}">${k === 'del' ? '⌫' : k}</button>`).join('')}
             <button class="sbkey go" data-act="sbCheck">Check</button></div>`}
@@ -274,7 +274,7 @@ export function saveBorrow(kit, seed = (Date.now() % 100000) | 0) {
         <div class="sbstrip">${rows}</div>
         <p class="small muted sbleg"><i class="c on own"></i> have it <i class="c on owe"></i> paying back <i class="c on surp">!</i> surprise <i class="c on short">✕</i> short${l.cushion ? ` · the tin: ${money(G.cushion)} a week` : ''}</p>
       </div>
-      <button class="btn wide" data-act="sbSkip">${end ? 'The comparison →' : `Skip to week ${G.weeks}`}</button>
+      <button class="btn wide" data-act="sbSkip">${end ? 'The comparison' : `Skip to week ${G.weeks}`} <span class="kbd">Enter</span></button>
       <p class="hint">Enter to ${end ? 'go on' : 'skip ahead'}.</p>`;
   };
   const cardView = () => {
@@ -295,7 +295,7 @@ export function saveBorrow(kit, seed = (Date.now() % 100000) | 0) {
         return `<button class="opt sbans${k}" data-act="sbAns" data-arg="${p.id}" data-path="${p.id}" ${l.ans != null ? 'disabled' : ''}><span class="k">${i + 1}</span><b>${esc(SAY[p.id].name)}</b>${l.ans != null ? ` <span class="small tabnum">${money(x.cost)}</span>` : ''}</button>`;
       }).join('')}</div>
       ${l.ans != null ? `<div class="sbhold ${l.ansOk ? 'ok' : 'no'}">${l.ansOk ? 'Yes' : 'Look again'}: ${esc(ansName)} cost ${money(ans.cost)}, the ${q.kind === 'most' ? 'most' : 'least'} in all.</div>
-        <button class="btn wide" data-act="sbNext">${st.gi + 1 < round.goals.length ? 'Next goal →' : 'How it went →'}</button>` : ''}
+        <button class="btn wide" data-act="sbNext">${st.gi + 1 < round.goals.length ? 'Next goal' : 'How it went'} <span class="kbd">Enter</span></button>` : ''}
       <p class="hint">Number keys, or tap. Enter for the next one.</p>`;
   };
 
@@ -331,7 +331,7 @@ export function saveBorrow(kit, seed = (Date.now() % 100000) | 0) {
     view() {
       if (st.done) {
         const r = st.run;
-        return `<div class="stack">${kit.hud(['Done', kit.tierChip()])}
+        return `<div class="stack">${kit.hud([kit.tierChip()])}
           ${kit.endCard(r.points >= SB_PAR - 2 ? '🏅' : 'think', `${r.points} of ${SB_PAR}`,
             `<span class="sbendsub">Totals predicted: ${r.predictRight} of ${r.predicts} · money left through the surprise: ${r.buffers} of ${r.goals} · cards read: ${r.cardRight} of ${r.goals}</span>`,
             st.won, 'Borrowing is a tool with a price. The price is the <b>total</b>, not the weekly — and now and then, when the thing earns its keep, it pays for itself.', 'nana')}</div>`;
@@ -340,7 +340,7 @@ export function saveBorrow(kit, seed = (Date.now() % 100000) | 0) {
       const body = st.step === 'predict' ? predictView() : st.step === 'choose' ? chooseView() : st.step === 'cushion' ? cushionView() : st.step === 'live' ? liveView() : cardView();
       const plate = plateSrc(2);
       return `<div class="stack">
-        ${kit.hud([kit.tierChip(), `Goal ${st.gi + 1} / ${round.goals.length}`, label])}
+        ${kit.hud([kit.tierChip(), label], { title: `Goal ${st.gi + 1} of ${round.goals.length}`, prog: [st.gi, round.goals.length, `Goal ${st.gi + 1} of ${round.goals.length}`], pill: `${tally().points}`, pillLabel: `of ${SB_PAR}` })}
         <div class="stage sbstage" data-step="${st.step}"${plate ? ` style="--cover:url(${plate})"` : ''}>${body}</div></div>`;
     },
   };

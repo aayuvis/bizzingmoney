@@ -100,8 +100,8 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
     return `${head()}${billCard(b)}
       ${st.notice ? `<div class="sbhold ${st.notice.kind === 'paid' || st.notice.kind === 'want' ? 'ok' : 'no'} mpnote" role="status">${esc(st.notice.text)}</div>` : ''}
       <div class="grow"></div>
-      <div class="choices"><button class="btn" data-act="mpPay"${can ? '' : ' disabled'}>1 · Pay it${can ? '' : ' (not enough)'}</button>
-        <button class="btn ghost" data-act="mpSkip">2 · Not this month</button></div>
+      <div class="sbpaths mpacts"><button class="opt" data-act="mpPay"${can ? '' : ' disabled'}><span class="k">1</span><span>Pay it${can ? '' : ' — not enough left'}</span></button>
+        <button class="opt" data-act="mpSkip"><span class="k">2</span><span>Not this month</span></button></div>
       <p class="hint">Keys 1 and 2, or tap. Needs first, then keep some back — the leftover is not the score.</p>`;
   };
   const yearView = () => {
@@ -114,7 +114,7 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
         ${h ? `<div class="sbhold ${h.ok ? 'ok' : 'no'}" role="status">${h.ok ? 'Spot on.' : `Not this time — you typed ${money(h.typed || 0)}.`} <b>${money(y.each)} × ${y.times} = ${money(y.want)}</b>
           ${!h.ok && y.slips.length ? `<ul class="mpslips"><li class="small"><b>Common slips</b></li>${y.slips.map((s) => `<li class="small${h.slip && h.slip.times === s.times ? ' hit' : ''}">× ${s.times} = ${money(s.v)}: ${esc(SLIP[y.per][s.times])}${h.slip && h.slip.times === s.times ? ' — that one' : ''}</li>`).join('')}</ul>` : ''}
           ${h.ok ? `<p class="small">Small every ${unit}; not small in a year. Now: pay it, or not?</p>` : ''}</div>
-          <button class="btn wide" data-act="mpCheck">Continue · Enter</button>` : ''}</div>
+          <button class="btn wide" data-act="mpCheck">Continue <span class="kbd">Enter</span></button>` : ''}</div>
       <p class="hint">${h ? 'Enter to go on.' : 'Type it — the keys or the pad — then Enter.'}</p>`;
   };
   const monthView = () => {
@@ -123,7 +123,7 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
         ${st.notice ? `<p class="small">${esc(st.notice.text)}</p>` : ''}
         <p class="sbq">${s.kept ? `Kept back <b>${money(s.left)}</b> — you aimed for ${money(s.keep)}. ✓` : `<b>${money(s.left)}</b> left — short of the ${money(s.keep)} you meant to keep back.`}</p>
         ${s.moved.length ? `<p class="small mpmovedl"><b>${L.done ? 'Never paid' : 'Moved to next month'}:</b> ${s.moved.map((b) => esc(b.n)).join(', ')}${L.done ? '' : ` — next month starts ${money(s.shorter)} shorter`}.</p>` : '<p class="small">Every need this month: paid.</p>'}</div>
-      <button class="btn wide" data-act="mpNext">${L.done ? 'How the plan went' : 'Next month'} · Enter</button>
+      <button class="btn wide" data-act="mpNext">${L.done ? 'How the plan went' : 'Next month'} <span class="kbd">Enter</span></button>
       <p class="hint">Enter, or tap.</p>`;
   };
 
@@ -150,7 +150,7 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
       if (st.done) {
         const r = st.run;
         const named = `${r.lateNames.length ? `<br>Paid late: ${r.lateNames.map((x) => `${esc(x.n)} (from month ${x.from})`).join(', ')}.` : ''}${r.missedNames.length ? `<br>Never paid: ${r.missedNames.map((x) => `${esc(x.n)} (month ${x.from})`).join(', ')}.` : ''}`;
-        return `<div class="stack">${kit.hud(['Plan done', kit.tierChip()])}
+        return `<div class="stack">${kit.hud([kit.tierChip()], { title: 'The plan' })}
           ${kit.endCard(r.missed === 0 && r.late === 0 ? '🎯' : 'think', `${r.points} of ${r.best}`,
             `<span class="sbendsub mpendsub">Needs paid on time: ${r.onTime} of ${r.needs} · late: ${r.late} · never: ${r.missed} · months kept back: ${r.buffers} of ${r.months} · yearly sum: ${r.yearlyRight ? 'right' : 'not this time'}${named}</span>`,
             st.won, 'Leftover money is not a prize. Needs first, then a little kept back — and a need you move does not vanish, it waits for next month.', 'nana')}</div>`;
@@ -159,7 +159,8 @@ export function monthPlanner(kit, seed = (Date.now() % 100000) | 0) {
       const body = st.step === 'yearly' ? yearView() : st.step === 'month' ? monthView() : billView();
       /* a closed month's card speaks for that month, not the one about to open */
       const mi = st.step === 'month' ? st.summary.m : L.m, left = st.step === 'month' ? st.summary.left : L.cash;
-      return `<div class="stack">${kit.hud([kit.tierChip(), `Month ${mi + 1} / ${round.months.length}`, `Left ${money(left)}`, label])}
+      const n = st.step === 'month' ? L.queue.length || 1 : L.queue.length, at = st.step === 'month' ? n : L.i;
+      return `<div class="stack">${kit.hud([kit.tierChip(), label], { title: `Month ${mi + 1} of ${round.months.length}`, prog: [at, n, `Bill ${Math.min(n, at + 1)} of ${n} this month`], pill: money(left), pillLabel: 'left' })}
         <div class="stage mpstage" data-step="${st.step}">${body}</div></div>`;
     },
   };

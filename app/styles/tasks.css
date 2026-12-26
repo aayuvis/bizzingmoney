@@ -233,7 +233,7 @@ html[data-bz-dark] .town.more-right::after{background:linear-gradient(90deg,tran
 .goals .gtick{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);font-weight:900;font-size:13px;color:#fff}
 .goals li.met .gtick{background:var(--grow);border-color:var(--grow)}
 .goals li.met{border-color:color-mix(in srgb,var(--grow) 45%,var(--line))}
-.goals .gnew{margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--treasure);color:#3A2400;font-size:11px}
+.goals .gnew{margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--treasure);color:var(--treasure-deep);font-size:11px}
 .goals .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .endcard .goals{width:100%;max-width:420px;margin:0 auto}
 /* the Shift engine (docs/12 §3.1): one frame, four money templates; every target ≥ 44 px */
@@ -257,7 +257,7 @@ html[data-bz-dark] .town.more-right::after{background:linear-gradient(90deg,tran
 .shiftfb{margin-top:10px}
 .hud #shiftClock.warn{color:var(--spend)}
 .shiftend .shiftpaid{max-width:420px;margin-left:auto;margin-right:auto}
-.shiftend .shiftscore{display:inline-block;margin:2px auto;padding:6px 12px;border-radius:999px;background:var(--surface,#fff);color:var(--ink);font-weight:650}
+.shiftend .shiftscore{display:inline-block;margin:2px auto;padding:0;color:inherit;font-weight:800}
 .tclock{height:6px;border-radius:999px;background:var(--tint);overflow:hidden}
 .tclock i{display:block;height:100%;background:linear-gradient(90deg,var(--spend),var(--treasure));transform-origin:left;animation:tclock linear forwards}
 @keyframes tclock{from{transform:scaleX(1)}to{transform:scaleX(0)}}
@@ -374,11 +374,10 @@ html[data-bz-dark] .town.more-right::after{background:linear-gradient(90deg,tran
 }
 
 /* ── Stall of My Own (stall.js) ─────────────────────────────────────────
-   The stage is Market Row's own painting (gamefx plateSrc); every panel on it is
-   paper lifted off the place, rows inside, never a box in a box. */
+   The stage is the game's look (gamekit.js LOOKS.so); every panel on it is a white block
+   off the colour, rows inside, never a box in a box. Colours are tokens, never a hex. */
 .so-stage{gap:10px}
-.so-card{background:rgb(255 252 245 / .95);color:var(--ink);border-radius:var(--r-md);padding:12px 13px;box-shadow:0 10px 26px rgb(40 25 5 / .2);display:flex;flex-direction:column;gap:7px}
-html[data-bz-dark] .so-card{background:rgb(28 32 46 / .95);color:#F4EEE4}
+.so-card{background:var(--block,var(--surface));color:var(--ink);border-radius:22px;padding:13px 14px;box-shadow:0 6px 0 var(--edge,rgb(0 0 0 / .15));display:flex;flex-direction:column;gap:7px}
 .so-card p{margin:0}
 .so-card .eyebrow{background:none !important;padding:0 !important}
 .so-title{margin:2px 0 4px;font-size:22px}
@@ -394,7 +393,6 @@ html[data-bz-dark] .so-card{background:rgb(28 32 46 / .95);color:#F4EEE4}
 .so-k{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:6px;font:800 11px/1 var(--mono,monospace);background:rgb(0 0 0 / .12);color:inherit;margin-right:4px}
 .so-ic .so-k{position:absolute;right:-6px;bottom:-6px;margin:0;background:var(--ink);color:var(--surface)}
 .so-why{color:var(--spend);font-weight:650}
-html[data-bz-dark] .so-why{color:#F2A49B}
 .so-step{flex:0 0 auto;display:flex;align-items:center;gap:4px;margin-left:auto}
 .so-pm{min-width:44px;min-height:44px;padding:0;font-size:18px;font-weight:800}
 .so-n{min-width:46px;text-align:center;font-size:15px}
@@ -411,7 +409,6 @@ html[data-bz-dark] .so-why{color:#F2A49B}
 .so-line.total{border-top:1px dashed var(--line);font-weight:800;margin-top:3px;padding-top:7px}
 .so-neg{color:var(--spend)}
 .so-warn{color:var(--spend);font-weight:700}
-html[data-bz-dark] .so-warn,html[data-bz-dark] .so-neg{color:#F2A49B}
 .so-btns{display:flex;flex-direction:column;gap:8px}
 .so-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .so-goal{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;min-height:44px;border-radius:var(--r-md);border:0;cursor:pointer;font:inherit;color:inherit;background:color-mix(in srgb,var(--grow) 12%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--grow) 40%,transparent) inset}
@@ -420,9 +417,8 @@ html[data-bz-dark] .so-warn,html[data-bz-dark] .so-neg{color:#F2A49B}
 .so-h{display:flex;align-items:center;gap:8px}
 .so-ways{display:grid;gap:4px;font-size:14px}
 .so-tick{flex:0 0 auto;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--line) 60%,transparent);font-weight:800}
-.so-tick.on{background:var(--grow);color:#fff}
-.so-pay{align-self:center;text-align:center;background:rgb(255 252 245 / .9);color:var(--ink);border-radius:999px;padding:5px 14px}
-html[data-bz-dark] .so-pay{background:rgb(20 24 36 / .88);color:#F4EEE4}
+.so-tick.on{background:var(--grow);color:var(--block,var(--surface))}
+.so-pay{align-self:center;text-align:center;background:var(--soft,var(--tint));color:var(--gi,var(--ink));border-radius:999px;padding:6px 16px;font-weight:800}
 .so-slip{font-size:13px;max-width:none}
 .so-slip .slip-line{padding:5px 0}
 .so-slip .slip-line>:last-child{white-space:nowrap;flex:0 0 auto}
@@ -432,20 +428,17 @@ html[data-bz-dark] .so-pay{background:rgb(20 24 36 / .88);color:#F4EEE4}
 .so-mkt{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 .so-stall{width:min(38%,150px);height:auto;filter:drop-shadow(0 8px 12px rgb(40 25 5 / .3))}
 .so-queue{display:flex;flex-direction:column;gap:7px}
-.so-front{background:rgb(255 252 245 / .96);color:var(--ink);border-radius:var(--r-md);padding:10px 12px;box-shadow:0 10px 24px rgb(40 25 5 / .22);display:flex;flex-direction:column;gap:5px;min-height:92px;justify-content:center}
-html[data-bz-dark] .so-front{background:rgb(28 32 46 / .95);color:#F4EEE4}
+.so-front{background:var(--block,var(--surface));color:var(--ink);border-radius:22px;padding:12px 14px;box-shadow:0 6px 0 var(--edge,rgb(0 0 0 / .15));display:flex;flex-direction:column;gap:5px;min-height:92px;justify-content:center}
 .so-want{display:flex;align-items:center;gap:10px;font-size:18px}
 .so-want .pill{margin-left:auto}
 .so-pat{height:6px}
 .so-pat i{background:var(--treasure);transition:none}
 .so-line-up{display:flex;gap:6px;align-items:center;min-height:40px;flex-wrap:wrap}
-.so-cust.sm{display:flex;flex-direction:column;align-items:center;gap:3px;width:48px;padding:5px;border-radius:10px;background:rgb(255 252 245 / .9)}
-html[data-bz-dark] .so-cust.sm{background:rgb(28 32 46 / .9)}
+.so-cust.sm{display:flex;flex-direction:column;align-items:center;gap:3px;width:48px;padding:5px;border-radius:12px;background:var(--block,var(--surface));color:var(--ink)}
 .so-cust.sm .so-pat{width:36px;height:4px}
-.so-more{background:rgb(255 252 245 / .9);color:var(--ink);border-radius:999px;padding:3px 9px}
-.so-msg{align-self:center;text-align:center;font-weight:700;background:rgb(255 252 245 / .92);color:var(--grow);border-radius:999px;padding:4px 12px;margin:0}
+.so-more{background:var(--soft,var(--tint));color:var(--gi,var(--ink));border-radius:999px;padding:3px 9px;font-weight:800}
+.so-msg{align-self:center;text-align:center;font-weight:800;background:var(--block,var(--surface));color:var(--grow);border-radius:999px;padding:5px 14px;margin:0;box-shadow:0 4px 0 var(--edge,rgb(0 0 0 / .15))}
 .so-msg.bad{color:var(--spend)}
-html[data-bz-dark] .so-msg{background:rgb(20 24 36 / .9)}
 .so-counter{display:grid;gap:8px}
 .so-serve{flex-direction:column;gap:2px;padding:9px 4px 8px;font-size:11.5px;line-height:1.15;border-radius:16px;min-width:0;min-height:78px}
 .so-serve b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
@@ -453,7 +446,7 @@ html[data-bz-dark] .so-msg{background:rgb(20 24 36 / .9)}
 .so-serve[disabled]{opacity:.55}
 .so-restock{min-height:48px;gap:8px}
 .so-restock .bar{flex:1;height:6px;max-width:120px}
-.so-restock.busy{background-image:repeating-linear-gradient(-45deg,rgb(240 180 41 / .28) 0 10px,transparent 10px 20px) !important}
+.so-restock.busy{background-image:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--treasure) 30%,transparent) 0 10px,transparent 10px 20px) !important}
 
 /* ── the Medals tab, as Bizzing Bee's: a card per group, a tile per medal ── */
 .mgroup{padding:16px 18px}

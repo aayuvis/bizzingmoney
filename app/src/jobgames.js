@@ -35,8 +35,8 @@ import * as sim from './sim.js';
 import { R } from './runtime.js';
 import { money, currency, dayIndex } from './fmt.js';
 import { say } from './art.js';
-import { pipPose, kidBadge } from './shell.js';
 import { fx, plate, backdrop, rr, shadow, crate, ease, still } from './gamefx.js';
+import { endCard as kitEnd, payPill, kbd } from './gamekit.js';
 import { JOB_GAME, TIER_IDS, TIER_NAME, JOB_TIER_SAYS, SHIFT_ITEMS, SHIFT_MS, SHIFT_PRACTISED, KIND_WORD,
   tierOf, setTier, jobPar, jobKnobs, jobGoals, earnGoals } from './jobtable.js';
 export { JOB_GAME };
@@ -584,7 +584,6 @@ function grade(right) {
   return right >= SHIFT_ITEMS ? ['🏅', 'A perfect shift'] : right >= 10 ? ['cheer', 'A cracking shift'] : right >= 8 ? ['cheer', 'A good shift']
     : right >= 5 ? ['point', 'Got it done'] : ['think', 'Hard going'];
 }
-const POSES = ['wave', 'think', 'point', 'cheer', 'oops', 'sleep'];
 
 /* ══ the frame: one engine for every template ═════════════════════════ */
 function newSeed() { return ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0) || 1; }
@@ -808,17 +807,17 @@ function shift(jobId, quit, opts = {}) {
           ${tierPicker(st.tier, 'jgTier', '', JOB_TIER_SAYS[kind])}
           <p class="small muted tierpar">${SHIFT_ITEMS} to do, or ${SHIFT_MS / 1000} seconds. Pay is how many you get right: ${par()} right is a good shift on every level.</p>
           ${goalList(jobGoals(jobId), K(), jobId)}
-          <button class="btn wide" data-act="jgStart" style="min-height:48px">Start the shift →</button>
+          <button class="btn wide" data-act="jgStart" style="min-height:48px">Start the shift <span class="kbd">Enter</span></button>
           <p class="hint">1 2 3 or ← → to pick a level, Enter to start. Or tap.</p></div>`
         : st.over ? `<p class="shiftq" aria-live="polite"><b>Shift done.</b> ${st.right} of ${SHIFT_ITEMS} right.</p>`
         : st.hold ? `<div class="fb hold bad shiftfb" role="status"><b>Not this time.</b> ${esc(st.hold.why)}</div>
-            <button class="btn wide" data-act="jgNext" style="min-height:48px">Continue →</button>
+            <button class="btn wide" data-act="jgNext" style="min-height:48px">Continue <span class="kbd">Enter</span></button>
             <p class="hint">Enter or space to go on. The clock waits while you read.</p>`
         : `<p class="shiftq" aria-live="polite">${st.flash > 0 ? `<b class="good">Right</b>: ${esc(T.praise(it, cfg))}.` : T.prompt(it, cfg)}</p>
           ${T.controls(it, st, busy)}
           <p class="hint">${esc(T.hint)}</p>`;
       return `<div class="stack">
-        ${hud(st.picking ? [chip] : hudBits())}
+        ${hud(st.picking ? [chip] : hudBits(), { title: esc(job.name), prog: st.picking ? null : [st.i, SHIFT_ITEMS, `${Math.min(st.i + 1, SHIFT_ITEMS)} of ${SHIFT_ITEMS}`], pill: st.picking ? null : st.right, pillLabel: 'right' })}
         <div class="stage jobstage shift" data-kind="${kind}" style="min-height:0;padding:12px">
           <div class="row" style="gap:8px">
             <span class="grow"><b style="font-size:15px">${esc(cfg.verb)}</b>
@@ -850,25 +849,24 @@ function shift(jobId, quit, opts = {}) {
 
   /* §1.4 · the shift's own end card: its own practised line and its own capped notice */
   function endView(chip) {
-    const c = K(), [mood, title] = grade(st.right), pose = POSES.includes(mood) ? mood : 'cheer';
+    const c = K(), [, title] = grade(st.right);
     const best = sim.jobBest(c, jobId);
     const paid = st.won > 0 ? `Earned ${money(st.won)} from ${esc(job.who)}, straight into your wallet. Paid by how many you got right.`
       : st.capped ? `Paid shift used for today: this one is practice, and it still counts toward your goals. ${esc(job.name)} pays once a day, so tomorrow it pays again.`
       : 'Nothing right this shift, so nothing paid. A wage is for work done right; the next shift is a fresh start.';
-    return `<div class="stack">${hud([esc(job.name), chip])}
-      <div class="stage endcard shiftend" data-kind="${kind}" style="justify-content:center;text-align:center">
-        <div class="endfig">${pipPose(pose, 104)}<span class="endav">${kidBadge(c, 56)}</span></div>
-        <h2>${esc(title)}</h2>
-        <p class="shiftscore"><b class="tabnum">${st.right} of ${SHIFT_ITEMS}</b> right (${Math.round(st.accuracy * 100)}%) on ${TIER_NAME[st.tier]}${st.answered < SHIFT_ITEMS ? ` · ${SHIFT_ITEMS - st.answered} not reached before the clock` : ''}</p>
-        <p class="endbest">${st.best ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best} of ${SHIFT_ITEMS}</b></p>
-        ${say(job.whoArt || 'pip', FINISH[kind][st.right >= 10 ? 0 : 1])}
-        <p class="practised"><b>You practised:</b> ${esc(SHIFT_PRACTISED[kind])}</p>
-        ${goalList(jobGoals(jobId), c, jobId, st.goals)}
-        <p class="small muted shiftpaid">${paid}</p>
-        ${st.offer && st.offer.dir ? (st.offer.taken ? `<p class="small lvloffer" data-dir="${st.offer.dir}">Next shift is on <b>${TIER_NAME[st.offer.to]}</b>.</p>`
-          : `<p class="small lvloffer" data-dir="${st.offer.dir}">${st.offer.dir === 'up' ? `Every one right on ${TIER_NAME[st.tier]}. Ready for ${TIER_NAME[st.offer.to]}?` : `A hard one. ${TIER_NAME[st.offer.to]} is there if you want it.`}
-            <button class="btn ghost sm" data-act="jgLevel" data-arg="${st.offer.to}">Try ${TIER_NAME[st.offer.to]} next time (L)</button></p>`) : ''}
-        <button class="btn wide" data-act="gquit">Back</button></div></div>`;
+    return `<div class="stack">${hud([chip], { title: esc(job.name) })}
+      ${kitEnd({ look: 'shift', cls: 'shiftend', attrs: ` data-kind="${kind}"`, head: esc(title), big: String(st.right), of: `of ${SHIFT_ITEMS}<br>right`,
+        sub: `<span class="shiftscore">${Math.round(st.accuracy * 100)}% on ${TIER_NAME[st.tier]}${st.answered < SHIFT_ITEMS ? ` · ${SHIFT_ITEMS - st.answered} not reached before the clock` : ''}</span>`,
+        best: `<p class="endbest">${st.best ? 'A new best for you' : 'Your best'}: <b class="tabnum">${best} of ${SHIFT_ITEMS}</b></p>`,
+        pay: st.won > 0 ? payPill('+' + money(st.won)) : payPill(st.capped ? 'Practice shift' : 'Nothing paid', true),
+        say: say(job.whoArt || 'pip', FINISH[kind][st.right >= 10 ? 0 : 1]),
+        practised: `<p class="practised"><b>You practised:</b> ${esc(SHIFT_PRACTISED[kind])}</p>`,
+        goals: goalList(jobGoals(jobId), c, jobId, st.goals),
+        paid: `<p class="small muted shiftpaid">${paid}</p>`,
+        offer: st.offer && st.offer.dir ? (st.offer.taken ? `<p class="small lvloffer" data-dir="${st.offer.dir}">Next shift is on <b>${TIER_NAME[st.offer.to]}</b>.</p>`
+          : `<div class="small lvloffer" data-dir="${st.offer.dir}"><p>${st.offer.dir === 'up' ? `Every one right on ${TIER_NAME[st.tier]}. Ready for ${TIER_NAME[st.offer.to]}?` : `A hard one. ${TIER_NAME[st.offer.to]} is there if you want it.`}</p>
+            <button class="btn ghost sm" data-act="jgLevel" data-arg="${st.offer.to}">Try ${TIER_NAME[st.offer.to]} next time <span class="kbd">L</span></button></div>`) : '',
+        again: false, done: 'Back' })}</div>`;
   }
 }
 

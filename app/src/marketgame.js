@@ -30,6 +30,7 @@ import { PESTEL } from '../content/events.js';
 import { simulate, priceSeries, explainYear, GAME_YEARS } from './gamemarket.js';
 import { annualReport, shareholderLetter } from './reports.js';
 import * as sim from './sim.js';
+import { kitStyle, top, heroImg, heroSrc, endCard as kitEnd, payPill, kbd } from './gamekit.js';
 import { R } from './runtime.js';
 
 const K = () => sim.kid(R.s);
@@ -190,15 +191,18 @@ export function viewMarketGame() {
 /* §2.7 · the Exchange hall: the Exchange Quarter painted full width behind every screen of
    the game, the hall itself standing in the middle of the first one — symmetric, light and dark */
 function hall(body, front) {
-  const plate = plateFor((WORLDS[3] || {}).id || 'exchange', !!R.dark);
-  return `<div class="m40hall${front ? ' front' : ''}" style="--hall:url(${plate})">
+  kitStyle();
+  /* the game's look (gamekit.js LOOKS.m40): one colour, Pip reading the sheet */
+  return `<div class="gk m40hall${front ? ' front' : ''}" data-look="m40" data-gk="m40" style="--hero:url(${heroSrc('m40')})">
     ${body}</div>`;
 }
+const leave = (o = {}) => top(Object.assign({ exitAct: 'nav', exitArg: 'play', exitLabel: 'Leave the Market Game' }, o));
 
 function shell(g, body, sub) {
   const act = g.act === null ? null : ACTS[g.act];
+  const n = g.phase === 'study' ? (g.sheets || []).length : act ? act.years : 1, i = g.phase === 'study' ? (g.sheet || 0) : act ? g.year - act.from : 0;
   return `<div class="stack">
-    <button class="btn ghost m40leave" style="align-self:flex-start" data-act="nav" data-arg="play">← Leave</button>
+    ${leave({ title: act ? esc(act.name) : 'The Market Game', prog: act ? [i, n, g.phase === 'study' ? `Sheet ${i + 1} of ${n}` : `Year ${i + 1} of ${n}`] : null, pill: money(netWorth(g)), pillLabel: 'worth' })}
     <h1 class="sr">The Market Game</h1>
     ${act ? `<div class="card m40head">
       <div class="row"><div class="grow"><div class="eyebrow">Act ${g.act + 1} of 4 · ${esc(act.name)}</div>
@@ -220,19 +224,21 @@ export const HOWTO = [
 ];
 function viewPick(g) {
   return `<div class="stack">
-    <button class="btn ghost m40leave" style="align-self:flex-start" data-act="nav" data-arg="play">← Leave</button>
-    ${BLD.exchange ? `<div class="m40door"><img src="${BLD.exchange.src}" alt="" aria-hidden="true" width="${BLD.exchange.w}" height="${BLD.exchange.h}"></div>` : ''}
-    <h1 class="m40title">The Market Game</h1>
-    <section class="card m40how" aria-labelledby="m40how-h">
-      <div class="eyebrow" id="m40how-h">How to play</div>
-      <ol>${HOWTO.map(([h, t]) => `<li><b>${esc(h)}.</b> ${esc(t)}</li>`).join('')}</ol>
-      <p class="small muted">Long only, and nothing here is real money or a real company: forty made-up firms, the town's own forty years. Nothing is advice.</p>
+    ${leave({ title: '' })}
+    <section class="gk-start">
+      <h1 class="m40title gk-big">The Market Game</h1>
+      <div class="gk-herobox" aria-hidden="true">${heroImg('m40')}</div>
+      <section class="card m40how" aria-labelledby="m40how-h">
+        <div class="eyebrow" id="m40how-h">How to play</div>
+        <ol>${HOWTO.map(([h, t], i) => `<li><span class="k">${i + 1}</span><span><b>${esc(h)}.</b> ${esc(t)}</span></li>`).join('')}</ol>
+        <p class="small muted">Long only, and nothing here is real money or a real company: forty made-up firms, the town's own forty years. Nothing is advice.</p>
+      </section>
+      ${say('bo', 'Forty companies, forty years, and none of them exist. Everything that happens to them happens for a reason you can find. Pick a decade.')}
+      <div class="sbpaths m40acts">${ACTS.map((a) => `<button class="opt m40act" data-act="mgAct" data-arg="${a.id}">
+        <span class="k">${a.id + 1}</span><span><span class="eyebrow">Act ${a.id + 1} · years ${a.from + 1}–${a.from + a.years}</span>
+        <b style="display:block;font-size:18px;margin:2px 0">${esc(a.name)}</b>
+        <span class="small muted">${esc(a.blurb)}</span></span></button>`).join('')}</div>
     </section>
-    ${say('bo', 'Forty companies, forty years, and none of them exist. Everything that happens to them happens for a reason you can find. Pick a decade.')}
-    ${ACTS.map((a) => `<button class="card m40act" data-act="mgAct" data-arg="${a.id}" style="text-align:left;width:100%">
-      <div class="eyebrow">Act ${a.id + 1} · years ${a.from + 1}–${a.from + a.years}</div>
-      <h3 style="font-size:19px;margin:3px 0 4px">${esc(a.name)}</h3>
-      <p class="small muted">${esc(a.blurb)}</p></button>`).join('')}
   </div>`;
 }
 
@@ -247,7 +253,7 @@ function viewStudy(g) {
     <div class="row m40nav" style="gap:8px">
       ${g.sheet > 0 ? `<button class="btn ghost grow" data-act="mgSheet" data-arg="${g.sheet - 1}">← Sheet ${g.sheet}</button>` : ''}
       ${g.sheet < g.sheets.length - 1 ? `<button class="btn grow${g.assessed[id] ? '' : ' ghost'}" data-act="mgSheet" data-arg="${g.sheet + 1}">Sheet ${g.sheet + 2} →</button>`
-        : `<button class="btn grow" data-act="mgToInvest" ${readAll(g) ? '' : 'disabled'}>${readAll(g) ? 'Now put money behind what you read →' : `Answer ${g.sheets.length - answered} more first`}</button>`}
+        : `<button class="btn grow" data-act="mgToInvest" ${readAll(g) ? '' : 'disabled'}>${readAll(g) ? `Now put money behind what you read ${kbd('Enter')}` : `Answer ${g.sheets.length - answered} more first`}</button>`}
     </div>`, 'Read it, then say what would hurt it. No money moves until all three are answered.');
 }
 function companySheet(g, co, s) {
@@ -309,8 +315,8 @@ function companySheet(g, co, s) {
             color:${done.right ? 'var(--grow)' : 'var(--spend)'};padding:11px 13px;border-radius:var(--r-md);font-weight:700">
             ${done.right ? 'Yes — ' : 'Not quite. The biggest is '}${esc(a.options.find((o) => o.id === a.answer).t.toLowerCase())}</div>
           <p class="small muted" style="margin-top:9px">${esc(a.why)}</p>`
-        : `<div class="stack" style="gap:8px">${a.options.map((o) =>
-            `<button class="opt" data-act="mgAssess" data-arg="${co.id}:${o.id}">${esc(o.t)}</button>`).join('')}</div>`}
+        : `<div class="stack" style="gap:8px">${a.options.map((o, i) =>
+            `<button class="opt" data-act="mgAssess" data-arg="${co.id}:${o.id}"><span class="k">${i + 1}</span><span>${esc(o.t)}</span></button>`).join('')}</div>`}
     </div>`;
 }
 
@@ -343,7 +349,7 @@ function viewInvest(g) {
         </div></div>`;
     }).join('')}
     <button class="btn wide" data-act="mgPlay" ${Object.values(g.holdings).every((u) => !u) ? 'disabled' : ''}>
-      Start the decade →</button>`);
+      Start the decade ${kbd('Enter')}</button>`);
 }
 
 function viewPlay(g) {
@@ -393,7 +399,7 @@ function viewPlay(g) {
         ${g.cash > 0 ? `<div class="row"><span class="grow small muted">Cash, doing nothing</span><b>${money(g.cash)}</b></div>` : ''}
       </div>
     </div>
-    <button class="btn wide" data-act="mgNext">Next year →</button>`);
+    <button class="btn wide" data-act="mgNext">Next year ${kbd('Enter')}</button>`);
 }
 
 /* §2.7 · the review: how well you read them FIRST — each sheet, what you said, what the sheet
@@ -411,30 +417,46 @@ function viewReview(g) {
     return `<li class="${a && a.right ? 'met' : ''}"><span class="gtick" aria-hidden="true">${a && a.right ? '✓' : '·'}</span>
       <span><b>${esc(co.name)}</b> — you said “${esc(said ? said.t.toLowerCase() : 'nothing')}”.${a && a.right ? '' : ` Its sheet says: “${esc(co.risk)}”`}</span></li>`;
   }).join('');
+  const pn = g.payNote;
   return `<div class="stack">
-    <button class="btn ghost m40leave" style="align-self:flex-start" data-act="nav" data-arg="play">← Leave</button>
-    <div class="card m40read" style="border-color:var(--action)">
-      <div class="eyebrow">How well you read them · ${esc(act.name)}</div>
-      <h2 style="font-size:24px;margin:4px 0">${g.score.right} of ${g.score.asked} right</h2>
-      <div class="goals"><ul>${read}</ul></div>
-      <p class="small muted" style="margin-top:8px">This is the number that matters. Whether you could see what would hurt a business is yours.</p>
-      ${g.payNote ? `<p class="small m40pay" style="margin-top:6px;font-weight:700">${g.payNote.capped ? esc(g.payNote.line) : g.payNote.paid ? `Earned ${money(g.payNote.paid)} for how well you read them, straight into your wallet.` : 'Nothing read right this decade, so nothing earned. The next decade is a fresh start.'}</p>` : ''}
-    </div>
-    <div class="card m40money">
-      <div class="eyebrow">The money · second, and partly the decade you were handed</div>
-      <div class="row" style="margin-top:6px;gap:10px"><span class="grow" style="font-size:22px;font-weight:800">${money(end)}</span>
-        <b style="color:${pctTone(ret)}">${arrow(ret)} ${Math.abs(ret * 100).toFixed(0)}% from ${money(start)}</b></div>
-      <div class="eyebrow" style="margin-top:12px">What the decade did</div>
-      <div class="stack" style="gap:7px;margin-top:9px">
-        ${best.map((b) => `<div class="row"><span class="grow small">${esc(b.co.name)}</span>
-          <b style="color:${pctTone(b.m)};font-variant-numeric:tabular-nums">${arrow(b.m)} ${Math.abs(b.m * 100).toFixed(0)}%</b>
-          <span class="pill" style="margin-left:7px">${(g.holdings[b.co.id] || 0) > 0 ? 'held' : '—'}</span></div>`).join('')}
-      </div>
-      <p class="small muted" style="margin-top:8px">Forty made-up companies and the town's own forty years. Nothing here is advice.</p>
-    </div>
-    ${say('bea', g.score.right >= 2
-      ? 'You read them well. Now play the next decade, where the rate goes the other way, and find out how much of the money was you and how much was the decade.'
-      : 'The money will come and go with the decade. The reading is the part you can get better at: go back to a sheet and find the line that says what could hurt it.')}
-    <button class="btn wide" data-act="mgPick">Choose another decade →</button>
+    ${leave({ title: esc(act.name) })}
+    ${kitEnd({ look: 'm40', cls: 'm40read', head: 'How well you read them', big: String(g.score.right), of: `of ${g.score.asked}<br>read right`,
+      sub: 'This is the number that matters. Whether you could see what would hurt a business is yours.',
+      pay: pn && pn.paid ? payPill('+' + money(pn.paid)) : payPill(pn && pn.capped ? 'Practice decade' : 'Nothing paid', true),
+      paid: pn ? `<p class="small m40pay endpay">${pn.capped ? esc(pn.line) : pn.paid ? `Earned ${money(pn.paid)} for how well you read them, straight into your wallet.` : 'Nothing read right this decade, so nothing earned. The next decade is a fresh start.'}</p>` : '',
+      body: `<div class="goals gk-panel"><div class="eyebrow">Your three sheets</div><ul>${read}</ul></div>
+      <div class="card m40money">
+        <div class="eyebrow">The money · second, and partly the decade you were handed</div>
+        <div class="row" style="margin-top:6px;gap:10px"><span class="grow" style="font-size:22px;font-weight:800">${money(end)}</span>
+          <b style="color:${pctTone(ret)}">${arrow(ret)} ${Math.abs(ret * 100).toFixed(0)}% from ${money(start)}</b></div>
+        <div class="eyebrow" style="margin-top:12px">What the decade did</div>
+        <div class="stack" style="gap:7px;margin-top:9px">
+          ${best.map((b) => `<div class="row"><span class="grow small">${esc(b.co.name)}</span>
+            <b style="color:${pctTone(b.m)};font-variant-numeric:tabular-nums">${arrow(b.m)} ${Math.abs(b.m * 100).toFixed(0)}%</b>
+            <span class="pill" style="margin-left:7px">${(g.holdings[b.co.id] || 0) > 0 ? 'held' : '—'}</span></div>`).join('')}
+        </div>
+        <p class="small muted" style="margin-top:8px">Forty made-up companies and the town's own forty years. Nothing here is advice.</p>
+      </div>`,
+      say: say('bea', g.score.right >= 2
+        ? 'You read them well. Now play the next decade, where the rate goes the other way, and find out how much of the money was you and how much was the decade.'
+        : 'The money will come and go with the decade. The reading is the part you can get better at: go back to a sheet and find the line that says what could hurt it.'),
+      practised: '<p class="practised"><b>You practised:</b> reading a business before you buy it — what could hurt it, said from its own sheet</p>',
+      againAct: 'mgPick', againLabel: 'Another decade', doneAct: 'nav', done: 'Back to Play' }).replace('data-act="nav">', 'data-act="nav" data-arg="play">')}
   </div>`;
+}
+
+/* keys for the hall (it is a page, not an arcade round, so it listens for itself): Enter is the
+   main button on the screen, 1–4 a decade or an answer on the sheet, ← → turn the sheets */
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || R.overlay || R.game || !document.querySelector('.m40hall')) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
+    if (e.target && e.target.closest && e.target.closest('button') && e.key === 'Enter') return;   /* a focused button presses itself */
+    const hall = document.querySelector('.m40hall'), click = (sel) => { const b = hall.querySelector(sel); if (b && !b.disabled) { e.preventDefault(); b.click(); return true; } return false; };
+    if (e.key === 'Enter') { click('[data-act="mgNext"],[data-act="mgPlay"],[data-act="mgToInvest"],[data-act="mgSheet"].btn:not(.ghost)'); return; }
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 4) { const opts = hall.querySelectorAll('[data-act="mgAct"],[data-act="mgAssess"]'); if (opts[n - 1]) { e.preventDefault(); opts[n - 1].click(); } return; }
+    if (e.key === 'ArrowRight') { click('.m40nav [data-act="mgSheet"]:last-child'); return; }
+    if (e.key === 'ArrowLeft') { click('.m40nav [data-act="mgSheet"]:first-child'); }
+  });
 }

@@ -502,25 +502,20 @@ export function mainStreet(opts = {}) {
     view() {
       if (g.done) {
         const me = g.players[0];
-        return `<div class="stack">
-          <div class="hud"><span class="box">Main Street</span>${chip()}<span class="grow"></span>
-            <button class="btn ghost sm" data-act="gquit">Leave</button></div>
-          <div class="stage" style="justify-content:center;text-align:center">
-            <div class="endico">${g.winner === me ? ico('trophy', '🏆', 48) : ico('rosette', '🎗️', 48)}</div>
-            <h2>${g.winner === me ? 'Your street pays for your life' : g.winner.name + ' got there first'}</h2>
-            <p class="muted">${Math.round(g.mine * 100)}% of your expenses covered by what you own.</p>
-            <div class="lead">
+        const won = g.winner === me, lead = `<div class="gk-panel lead">
               ${g.players.slice().sort((a, b) => indep(b) - indep(a)).map((p, i) => `
                 <div class="leadrow ${p.human ? 'me' : ''}">
                   <span>${i + 1}</span>
                   <span>${esc(p.name)}<br><span style="font-weight:600;font-size:11.5px;opacity:.75">
                     owns ${p.own.length} · earns ${p.own.reduce((t, x) => t + SQUARES[x].inc, 0)} a lap · spends ${p.expenses}</span></span>
                   <span class="p" style="font-size:17px">${Math.round(indep(p) * 100)}%</span></div>`).join('')}
-            </div>
-            ${say('nana', 'Nobody went bankrupt and nobody had to. You win this one when the things you own pay for the life you lead — that is the only definition of rich worth chasing.')}
-            ${opts.foot ? opts.foot(g.won) : `${opts.goals ? opts.goals() : ''}<p class="small muted">Earned ${money(g.won)}.</p>`}
-            <button class="btn wide" data-act="gquit">Back to Play</button>
-          </div></div>`;
+            </div>`;
+        const line = say('nana', 'Nobody went bankrupt and nobody had to. You win this one when the things you own pay for the life you lead — that is the only definition of rich worth chasing.');
+        return `<div class="stack">${opts.hud ? opts.hud([chip()], { title: 'Main Street' }) : ''}
+          ${opts.end ? opts.end({ won: g.won, head: won ? 'Your street pays for your life' : esc(g.winner.name) + ' got there first', big: Math.round(g.mine * 100) + '%',
+              of: 'of your<br>costs covered', sub: `What you own pays ${Math.round(g.mine * 100)}% of what your life costs — the board's only definition of rich.`, body: lead, say: line })
+            : `<div class="stage"><h2>${won ? 'Your street pays for your life' : esc(g.winner.name) + ' got there first'}</h2>${lead}${line}${opts.foot ? opts.foot(g.won) : ''}<button class="btn wide" data-act="gquit">Back to Play</button></div>`}
+          </div>`;
       }
 
       const p = cur();
@@ -565,8 +560,8 @@ export function mainStreet(opts = {}) {
             ${left >= 0 ? `<p class="small mscush${left < need ? ' thin' : ''}" style="margin:0 0 7px">Leaves ${left}; a bad week is ${need}.${left < need
               ? ' A bill could force a half-price sale.' : ''}</p>` : '<p class="small muted" style="margin:0 0 7px">Not enough cash, and nothing lends to you here.</p>'}
             <div class="row" style="gap:6px">
-              <button class="btn sm grow" data-act="mnBuy" ${p.cash < sq.cost ? 'disabled' : ''}>Buy · Y</button>
-              <button class="btn ghost sm grow" data-act="mnPass">Pass · N</button></div></div>`;
+              <button class="btn sm grow" data-act="mnBuy" ${p.cash < sq.cost ? 'disabled' : ''}>Buy <span class="kbd">Y</span></button>
+              <button class="btn ghost sm grow" data-act="mnPass">Pass <span class="kbd">N</span></button></div></div>`;
         })() : ''}
         ${g.phase === 'card' && g.card ? `<div style="background:var(--surface);border-radius:9px;padding:10px">
           <div class="sqico" style="text-align:center">${ico(g.card.em, g.card.em, 26)}</div>
@@ -576,7 +571,7 @@ export function mainStreet(opts = {}) {
             ${g.card.choices.map((ch, i) => `<button class="opt" style="padding:7px 9px;font-size:12px" data-act="mnCard" data-arg="${i}">${i + 1} · ${esc(ch.label)}</button>`).join('')}
           </div><p class="small muted" style="margin-top:5px">Press ${g.card.choices.map((_, i) => i + 1).join(' or ')}, or tap.</p></div>` : ''}
         ${g.phase === 'roll' ? `<button class="btn wide" data-act="mnRoll" ${p.human ? '' : 'disabled'}>
-          ${p.human ? 'Roll · ⏎' : p.name + ' is thinking…'}</button>` : ''}
+          ${p.human ? 'Roll <span class="kbd">Enter</span>' : p.name + ' is thinking…'}</button>` : ''}
         ${g.phase === 'moving' ? `<div class="msdie" role="status"><span>${ico('dice', '🎲', 26)} ${esc(g.rolled)} rolled ${g.die}</span></div>` : ''}
         <div class="stack" style="gap:3px;margin-top:auto">
           ${g.log.slice(0, 3).map((l) => `<p class="small muted" style="font-size:11px;line-height:1.35">${esc(l)}</p>`).join('')}
@@ -584,9 +579,8 @@ export function mainStreet(opts = {}) {
       </div>`;
 
       return `<div class="stack">
-        <div class="hud">${chip()}<span class="box">Lap ${g.players[0].laps + 1} / ${MAX_LAPS}</span>
-          <span class="box">You ${p === g.players[0] ? '· your turn' : ''} ${g.players[0].cash}</span>
-          <span class="grow"></span><button class="btn ghost sm" data-act="gquit">Leave</button></div>
+        ${opts.hud ? opts.hud([chip(), p === g.players[0] ? 'your turn' : esc(p.name) + '’s turn'], { title: `Lap ${g.players[0].laps + 1} of ${MAX_LAPS}`, prog: [g.players[0].laps, MAX_LAPS, `Lap ${g.players[0].laps + 1} of ${MAX_LAPS}`], pill: g.players[0].cash, pillLabel: 'cash' })
+          : `<div class="hud">${chip()}<span class="box">Lap ${g.players[0].laps + 1} / ${MAX_LAPS}</span><span class="grow"></span><button class="btn ghost sm" data-act="gquit">Leave</button></div>`}
         <div class="stage" style="padding:10px">
           <div id="msBoard" class="msboard" style="background:${plateCss((K() || {}).world || 0, R.dark ? 0.34 : 0.26)}">
             ${board}${middle}<canvas id="msCanvas" class="mscv" aria-hidden="true"></canvas>

@@ -72,7 +72,7 @@ for (const lv of LV) {
     if (b.left < a.left) { n++; if (a.pts !== b.pts) diff++; }
   }
   ok('two plans that pay the same needs and keep the same buffer score the same, whatever is left over', n > 20 && diff === 0, `${n} pairs with less left over, ${diff} scored differently`);
-  ok('the end card\'s headline is the score, not the money left', (() => { fresh(); const g = play('mp', 2, 'standard'); const v = g.view(); AR.quitGame(); return /<h2>\d+ of \d+<\/h2>/.test(v) && !/left over<\/h2>/.test(v); })());
+  ok('the end card\'s headline is the score, not the money left', (() => { fresh(); const g = play('mp', 2, 'standard'); const v = g.view(); AR.quitGame(); return /<div class="gk-score"><b class="tabnum">\d+<\/b><span>of \d+<\/span><\/div>/.test(v) && !/left over/.test((v.match(/<div class="gk-score">[\s\S]*?<\/div>/) || [''])[0]); })());   /* ported: the kit's end card, where the score is the biggest thing */
 }
 
 /* ── the pot is sometimes smaller than all the bills ── */

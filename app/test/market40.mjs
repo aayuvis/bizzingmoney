@@ -217,8 +217,10 @@ const sims = SEEDS.map((s) => ({ s, sim: simulate(s, GAME_YEARS) }));
   const c = R.s.kids[0];
   c.game = MG.newGame(); const g = c.game;
   const pick = MG.viewMarketGame();
-  ok('the first screen is the Exchange hall: the painted Exchange Quarter behind it, the hall drawn in the middle, and a how-to card before the decades',
-    /class="m40hall front" style="--hall:url\(/.test(pick) && /class="m40door"><img src="/.test(pick) && /How to play/.test(pick) && (pick.match(/<li><b>/g) || []).length === MG.HOWTO.length && pick.indexOf('How to play') < pick.indexOf('data-act="mgAct"'));
+  /* ported (26 Dec 2026, the games' one look): the hall wears the game's look — its colour and its
+     character (gamekit.js LOOKS.m40) — where the painted Exchange Quarter used to stand */
+  ok('the first screen is the Exchange hall in its look: its own colour, its character drawn in the middle, and a how-to card before the decades',
+    /class="gk m40hall front" data-look="m40"/.test(pick) && /class="gk-hero"[^>]*src="\.\/mascot\/pip-think\.webp"/.test(pick) && /How to play/.test(pick) && (pick.match(/<li><span class="k">/g) || []).length === MG.HOWTO.length && pick.indexOf('How to play') < pick.indexOf('data-act="mgAct"'));
   /* a seed per play: every decade started draws its own, and keeps it with the round */
   MG.startAct(g, 1); const s1 = g.seed, sh1 = g.sheets.join(); MG.startAct(g, 1); const s2 = g.seed;
   ok('every decade started draws its own seed and keeps it with the round (c.rounds.m40)', s1 !== s2 && c.rounds.m40 && c.rounds.m40.seed === s2 && c.rounds.m40.act === 1, `${s1} → ${s2}`);

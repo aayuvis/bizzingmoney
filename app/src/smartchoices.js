@@ -214,7 +214,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
   /* ── drawing ── */
   const noteHtml = () => (st.note ? `<div class="tcnote ok" role="status">${esc(st.note.text)}</div>` : '');
   const holdHtml = () => (st.held && st.mode !== 'bb' ? `<div class="sbhold no" role="status">${esc(st.held.text)}</div>
-    <button class="btn wide" data-act="scNext">Continue · Enter</button>` : '');
+    <button class="btn wide" data-act="scNext">Continue <span class="kbd">Enter</span></button>` : '');
   const pickView = () => `<div class="gcard scpick"><span class="eyebrow">Smart Choices · pick a table</span>
       <p class="sbq">Three ways to choose well. Each round is one of them.</p></div>
     <div class="sbpaths">${S.SC_MODES.map((m, i) => `<button class="opt scmode" data-act="scMode" data-arg="${m}"><span class="k">${i + 1}</span>
@@ -226,7 +226,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
     const clock = clockMs() && !h && !reason ? `<div class="tclock" aria-hidden="true"><i style="animation-duration:${clockMs()}ms;animation-delay:-${Math.max(0, clockMs() - st.left + (Date.now() - shownAt))}ms"></i></div>` : '';
     const sideBtn = (side, label, cls) => {
       const mark = h && !reason ? (side === c.a ? ' tcright' : side === h.side ? ' tcwrong' : '') : '';
-      return `<button class="btn ${cls}${mark}" data-act="scSide" data-arg="${side}"${h || reason ? ' disabled' : ''}>${label}</button>`;
+      return `<button class="btn ${cls}${mark}" data-act="scSide" data-arg="${side}"${h || reason ? ' disabled' : ''}><span class="k" aria-hidden="true">${{ need: '←', both: '↓', want: '→' }[side]}</span>${label}</button>`;
     };
     return `${clock}<div class="gcard"><span class="em">${ico(c.em, '', 44)}</span><span class="nm">${esc(c.t)}</span></div>
       ${h || reason ? '' : noteHtml()}
@@ -235,7 +235,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
           const mark = h ? (k === c.reason ? ' ok' : k === h.chip ? ' no' : '') : '';
           return `<button class="opt scchip${mark}" data-act="scChip" data-arg="${k}"${h ? ' disabled' : ''}><span class="k">${k + 1}</span>${esc(w)}</button>`;
         }).join('')}</div>`
-      : `<div class="grow"></div><div class="choices sc3">${sideBtn('need', '← Need', 'scneed')}${sideBtn('both', '↓ Both', 'scboth')}${sideBtn('want', 'Want →', 'scwant')}</div>`}
+      : `<div class="grow"></div><div class="choices sc3">${sideBtn('need', 'Need', 'scneed')}${sideBtn('both', 'Both', 'scboth')}${sideBtn('want', 'Want', 'scwant')}</div>`}
       ${holdHtml()}
       <p class="hint">${h ? 'Read why, then Continue: Enter, or tap.' : reason ? 'Number keys, or tap a reason.' : '← Need · ↓ Both · Want → (or 1 2 3), or tap. Both needs a reason.'}</p>`;
   };
@@ -251,13 +251,13 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
       : `<p class="scbody">${m.ph.map((p, k) => `<span class="scph${h && h.tells && m.tells.includes(k) ? ' tell' : ''}">${esc(p.t)}</span>`).join(' ')}</p>`;
     const callBtn = (call, label, color) => {
       const mark = h && !tell ? (call === m.a ? ' tcright' : call === h.call ? ' tcwrong' : '') : '';
-      return `<button class="btn${mark}" style="background:${color}" data-act="scCall" data-arg="${call}"${h || tell ? ' disabled' : ''}>${label}</button>`;
+      return `<button class="btn${mark}" data-act="scCall" data-arg="${call}"${h || tell ? ' disabled' : ''}><span class="k" aria-hidden="true">${call === 'safe' ? '←' : '→'}</span>${label}</button>`;
     };
     const n = st.deck.filter((x) => x.a === 'safe').length;
     return `${clock}<div class="gcard scmsg"><div class="scch">${ico(ch.icon, '', 20)}<span>${esc(ch.name)}</span></div>
         ${tell ? `<p class="sbq"><b>A trap, yes.</b> Now tap the phrase that gives it away.</p>` : ''}${body}</div>
       ${h || tell ? '' : noteHtml()}
-      ${tell ? '' : `<div class="grow"></div><div class="choices">${callBtn('safe', '← Looks fine', 'var(--grow)')}${callBtn('scam', 'It\'s a trap →', 'var(--spend)')}</div>`}
+      ${tell ? '' : `<div class="grow"></div><div class="choices">${callBtn('safe', 'Looks fine', '')}${callBtn('scam', 'It\'s a trap', '')}</div>`}
       ${holdHtml()}
       <p class="hint">${h ? 'Read why, then Continue: Enter, or tap.' : tell ? 'Number keys, or tap the phrase.' : `← → (or 1 2), or tap. ${n} of these ${st.deck.length} ${n === 1 ? 'is' : 'are'} perfectly ordinary.`}</p>`;
   };
@@ -283,7 +283,7 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
         ${padHtml({ typed: st.typed, held: h ? { ok: h.typedOk } : null, act: 'scKey', check: 'scCheck', nudge: st.nudge })}
         ${h ? `<div class="sbhold ${h.ok ? 'ok' : 'no'}" role="status"><b>${h.pickOk ? 'The right pick.' : 'Not that one.'} ${h.typedOk ? 'And the right price.' : `You typed ${esc(st.typed)}; it is ${minorMoney(sh.asks[st.choice])}.`}</b>
           <ul class="scwork">${w.lines.map((l) => `<li>${l}</li>`).join('')}</ul><p>${w.end}</p></div>
-          <button class="btn wide" data-act="scNext">${st.i + 1 < st.deck.length ? 'Next shelf' : 'How it went'} · Enter</button>` : ''}</div>` : ''}
+          <button class="btn wide" data-act="scNext">${st.i + 1 < st.deck.length ? 'Next shelf' : 'How it went'} <span class="kbd">Enter</span></button>` : ''}</div>` : ''}
       <p class="hint">${st.step === 'shelf' ? '1 or 2 (or ← →), or tap a tag.' : h ? 'Enter for the next one.' : 'Type it — the keys or the pad — then Enter.'}</p>`;
   };
 
@@ -326,13 +326,14 @@ export function smartChoices(kit, seed = (Date.now() % 100000) | 0) {
         const sub = r.mode === 'nw' ? `Right: ${r.right} of ${r.n} · “both” with the right reason: ${r.bothRight} of ${r.bothN}`
           : r.mode === 'ss' ? `Calls right: ${r.right} of ${r.n} · tells found: ${r.tellRight} of ${r.scamN}`
             : `Shelves picked right: ${r.pickRight} of ${r.n} · prices typed right: ${r.typedRight} of ${r.n}`;
-        return `<div class="stack">${kit.hud(['Done', kit.tierChip()])}
+        return `<div class="stack">${kit.hud([kit.tierChip()], { title: esc(S.SC_MODE_NAME[r.mode]) })}
           ${kit.endCard(r.points >= r.max - 1 ? '🏅' : 'think', `${r.points} of ${r.max}`, `<span class="sbendsub">${esc(S.SC_MODE_NAME[r.mode])} · ${esc(sub)}</span>`,
             st.won, OUTRO[r.mode], r.mode === 'ss' ? 'nana' : r.mode === 'bb' ? 'mags' : 'pip')}</div>`;
       }
       const body = st.step === 'pick' ? pickView() : st.mode === 'nw' ? nwView() : st.mode === 'ss' ? ssView() : bbView();
-      const chips = st.step === 'pick' ? [kit.tierChip(), 'Smart Choices'] : [kit.tierChip(), S.SC_MODE_NAME[st.mode], `${st.i + 1} / ${st.deck.length}`, `points ${st.points}`];
-      return `<div class="stack">${kit.hud(chips)}
+      const head = st.step === 'pick' ? kit.hud([kit.tierChip()])
+        : kit.hud([kit.tierChip()], { title: esc(S.SC_MODE_NAME[st.mode]), prog: [st.i, st.deck.length, `${S.SC_MODE_NAME[st.mode]}: ${st.i + 1} of ${st.deck.length}`], pill: st.points, pillLabel: 'points' });
+      return `<div class="stack">${head}
         <div class="stage scstage" data-mode="${st.mode || 'pick'}" data-step="${st.step}">${body}</div></div>`;
     },
   };
