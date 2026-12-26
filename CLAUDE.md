@@ -140,6 +140,10 @@ not aspirational. The short version:
   accident, and `test/backup.mjs` holds it to that.
 - **The microphone opens only from a real tap and its track stops the instant recording ends.**
   A stream left open is a microphone left on.
+- **The games' one look** (`src/gamekit.js`, after Bizzing Bee's): one colour and one character a game in `LOOKS`,
+  the kit's parts and ONE end card for every game and shift. Colours live in the kit; a game's own CSS has no hex.
+  A game's picture on Play is drawn by `tools/play-cards.mjs` from its look — run it again when a look changes;
+  `test/play-pictures.mjs` reads the colour back out of every picture. No game counts answers "in a row".
 - **A keepsake is kept, never given.** The first receipt is counted from the ledger
   (`sim.buyFromShop`); nothing on the Collection shelf arrives for showing up.
 
