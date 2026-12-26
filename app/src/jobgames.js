@@ -36,7 +36,7 @@ import { R } from './runtime.js';
 import { money, currency, dayIndex } from './fmt.js';
 import { say } from './art.js';
 import { fx, rr, shadow, crate, ease, still } from './gamefx.js';
-import { endCard as kitEnd, payPill, kbd, stageField } from './gamekit.js';
+import { endCard as kitEnd, payPill, kbd, stageField, drawSprite, plateBand } from './gamekit.js';
 import { JOB_GAME, TIER_IDS, TIER_NAME, JOB_TIER_SAYS, SHIFT_ITEMS, SHIFT_MS, SHIFT_PRACTISED, KIND_WORD,
   tierOf, setTier, jobPar, jobKnobs, jobGoals, earnGoals } from './jobtable.js';
 export { JOB_GAME };
@@ -44,6 +44,8 @@ export { hasJobGame } from './jobtable.js';
 
 const K = () => sim.kid(R.s);
 const W = 360, H = 300;
+/* where the painted shop's counter top is, measured off the plate (public/games/plate-shop-*.webp) */
+const COUNTER_Y = 197;
 /* how long a correction may hold the clock, and how long a right answer shows */
 export const HOLD_MS = 8000, FLASH_MS = 650, WALK_MS = 1100;
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -150,6 +152,9 @@ function barrel(ctx, x, y, w, h, tint) {
 }
 const LOOK_TINT = { crate: ['#C98A46', '#B9773A', '#D49B57', '#A86B34'], sack: ['#CDB07A', '#BFA06A', '#D8BD88', '#C4A572'], barrel: ['#9A6236', '#8A5530', '#A86D3E', '#7E4E2C'] };
 function piece(ctx, look, x, y, w, h, t) {
+  /* the painted one (four of each, cut by tools/gemini-art.py), a little taller than its box so
+     a stack still reads as a stack; the code-drawn one until it has loaded */
+  if (drawSprite(ctx, `sprite-${look}-${t % 4}`, x - 2, y - 5, w + 4, h + 6, dark())) return;
   const tint = LOOK_TINT[look][t % 4];
   if (look === 'sack') sack(ctx, x, y, w, h, tint); else if (look === 'barrel') barrel(ctx, x, y, w, h, tint); else crate(ctx, x, y, w, h, tint);
 }
@@ -158,6 +163,9 @@ const SKIN = ['#F1C9A5', '#E0AC84', '#C68B5E', '#A86B43', '#8A5534', '#5E3A22'];
 const SHIRT = ['#2E7FA8', '#C4453C', '#178A4C', '#8E5BB0', '#E0A23A', '#3C6E8F', '#B5546E'];
 const HAIR = ['#1E1712', '#3B2A1E', '#6B4A2E', '#9A9A9A', '#2A2A2A'];
 function person(ctx, x, y, p) {
+  /* six painted townspeople, ordinary and various; which one follows the seed's colours */
+  const n = (SKIN.indexOf(p.skin) * 7 + SHIRT.indexOf(p.shirt) + (p.long ? 3 : 0)) % 6;
+  if (drawSprite(ctx, `sprite-person-${n}`, x - 62, y - 118, 124, 132, dark())) return;
   shadow(ctx, x, y + 6, 70, 0.18);
   ctx.fillStyle = p.shirt; rr(ctx, x - 28, y - 64, 56, 76, 20); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.18)'; rr(ctx, x - 20, y - 58, 12, 40, 6); ctx.fill();
@@ -235,9 +243,10 @@ const COUNT = {
   hint: 'Tap an answer, or press 0 for all here and 1–6 for how many are short.',
   key(e, it, api) { const d = +e.key; if (e.key.length === 1 && d >= 0 && d < it.choices) api.answer(d); },
   act(n, arg, it, api) { if (n === 'jgPick') api.answer(+arg); },
-  draw(ctx, it, st, cfg) {
+  scene: (cfg) => (cfg.look === 'barrel' ? 'dock' : 'yard'),
+  draw(ctx, it, st, cfg, plated) {
     const dock = cfg.look === 'barrel';
-    if (dock) {
+    if (plated) { /* the painted yard or pier is the ground */ } else if (dock) {
       ctx.fillStyle = dark() ? '#1E3550' : '#4E8DB0'; ctx.fillRect(0, 272, W, 28);
       ctx.fillStyle = '#8A6640'; ctx.fillRect(0, 262, W, 12);
       ctx.fillStyle = 'rgba(60,36,14,.5)'; for (let x = 0; x < W; x += 30) ctx.fillRect(x, 262, 2, 12);
@@ -302,16 +311,23 @@ const CHANGE = {
     else if (e.key === 'Enter') api.give();
   },
   act(n, arg, it, api) { if (n === 'jgCoin') api.coin(+arg); else if (n === 'jgUndo') api.undo(); else if (n === 'jgGive') api.give(); },
-  draw(ctx, it, st) {
-    /* a shop wall: shelves behind, the customer, the counter in front */
-    ctx.fillStyle = dark() ? 'rgba(60,40,24,.55)' : 'rgba(150,104,60,.5)';
-    for (const y of [70, 120]) ctx.fillRect(176, y, 176, 5);
-    for (let k = 0; k < 7; k++) { ctx.fillStyle = SHIRT[k % SHIRT.length]; rr(ctx, 184 + k * 24, 52, 15, 18, 3); ctx.fill(); rr(ctx, 188 + k * 24, 100, 13, 20, 3); ctx.fill(); }
-    person(ctx, 92, 196, it.who);
-    ctx.fillStyle = '#8F6236'; rr(ctx, 0, 190, W, 12, 3); ctx.fill();
-    ctx.fillStyle = '#A8763F'; ctx.fillRect(0, 202, W, 98);
-    ctx.fillStyle = 'rgba(255,230,190,.25)'; ctx.fillRect(0, 191, W, 2);
-    ctx.strokeStyle = 'rgba(70,40,10,.3)'; ctx.lineWidth = 2; ctx.strokeRect(14, 214, 150, 74); ctx.strokeRect(196, 214, 150, 74);
+  scene: () => 'shop',
+  draw(ctx, it, st, cfg, plated) {
+    /* a shop wall: shelves behind, the customer, the counter in front. Painted, the shop is the
+       backdrop and its counter is drawn again over the customer. */
+    if (plated) {
+      person(ctx, 92, 196, it.who);
+      plateBand(ctx, plated, W, H, COUNTER_Y);
+    } else {
+      ctx.fillStyle = dark() ? 'rgba(60,40,24,.55)' : 'rgba(150,104,60,.5)';
+      for (const y of [70, 120]) ctx.fillRect(176, y, 176, 5);
+      for (let k = 0; k < 7; k++) { ctx.fillStyle = SHIRT[k % SHIRT.length]; rr(ctx, 184 + k * 24, 52, 15, 18, 3); ctx.fill(); rr(ctx, 188 + k * 24, 100, 13, 20, 3); ctx.fill(); }
+      person(ctx, 92, 196, it.who);
+      ctx.fillStyle = '#8F6236'; rr(ctx, 0, 190, W, 12, 3); ctx.fill();
+      ctx.fillStyle = '#A8763F'; ctx.fillRect(0, 202, W, 98);
+      ctx.fillStyle = 'rgba(255,230,190,.25)'; ctx.fillRect(0, 191, W, 2);
+      ctx.strokeStyle = 'rgba(70,40,10,.3)'; ctx.lineWidth = 2; ctx.strokeRect(14, 214, 150, 74); ctx.strokeRect(196, 214, 150, 74);
+    }
     /* what they pay with, held out over the counter */
     cash(ctx, 150, 168, it.note, 'n', 1.15);
     if (it.extra) { const k = (PIECES[currency()] || PIECES.INR).find((p) => p[0] === it.extra); cash(ctx, 150, 196, it.extra, k ? k[1] : 'c'); }
@@ -409,6 +425,7 @@ const LEDGER = {
   },
   /* a tap on a line of last week's page */
   point(x, y, it, api) { if (it.mode !== 'check') return; const j = Math.floor((y - 116) / 34); if (j >= 0 && j < 4 && x > 16 && x < 344) api.answer(j); },
+  scene: () => 'desk',
   draw(ctx, it, st) {
     paper(ctx, 14, 36, 332, 240, 0);
     ctx.strokeStyle = 'rgba(196,69,60,.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(44, 40); ctx.lineTo(44, 272); ctx.stroke();
@@ -516,12 +533,16 @@ const ROUTE = {
   key(e, it, api) { const k = e.key.toLowerCase(), j = 'abcde'.indexOf(k) >= 0 ? 'abcde'.indexOf(k) : '12345'.indexOf(k); if (k.length === 1 && j >= 0 && j < it.choices) api.answer(j); },
   act(n, arg, it, api) { if (n === 'jgPick') api.answer(+arg); },
   point(x, y, it, api) { const g = routeGeo(it); let bj = -1, bd = 26; g.forEach((c, j) => { const d = Math.hypot(x - c.bx, y - c.by); if (d < bd) { bd = d; bj = j; } }); if (bj >= 0) api.answer(bj); },
-  draw(ctx, it, st) {
+  scene: () => 'map',
+  draw(ctx, it, st, cfg, plated) {
     const g = routeGeo(it), S = ROUTE_S, E = ROUTE_E;
-    /* the map: a park-green sheet with two roads, laid on the place */
+    /* the map: a park-green sheet with two roads, laid on the place (painted, the backdrop IS the
+       map; a light wash keeps the ways readable on it) */
+    if (plated) { ctx.fillStyle = dark() ? 'rgba(20,12,24,.28)' : 'rgba(255,252,245,.3)'; rr(ctx, 8, 34, W - 16, 258, 14); ctx.fill(); } else {
     ctx.fillStyle = dark() ? 'rgba(30,48,40,.72)' : 'rgba(214,232,196,.82)'; rr(ctx, 8, 34, W - 16, 258, 14); ctx.fill();
     ctx.strokeStyle = dark() ? 'rgba(255,255,255,.08)' : 'rgba(120,140,100,.25)'; ctx.lineWidth = 9;
     for (const y of [92, 244]) { ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(W - 12, y); ctx.stroke(); }
+    }
     const at = (c, t) => ({ x: (1 - t) * (1 - t) * S.x + 2 * (1 - t) * t * 180 + t * t * E.x, y: (1 - t) * (1 - t) * S.y + 2 * (1 - t) * t * c.cy + t * t * E.y });
     const show = st.hold || st.flash > 0 || st.anim;
     g.forEach((c, j) => {
@@ -702,8 +723,8 @@ function shift(jobId, quit, opts = {}) {
   const paint = () => {
     ctx.clearRect(0, 0, W, H);
     const after = FX.begin(ctx);
-    stageField(ctx, W, H, 'shift', { dark: dark() });
-    T.draw(ctx, cur(), st, cfg);
+    const plated = stageField(ctx, W, H, 'shift', { dark: dark(), scene: T.scene(cfg) });
+    T.draw(ctx, cur(), st, cfg, plated);
     after();
     FX.draw(ctx, W, H);
     dots(ctx, st.results, st.i);

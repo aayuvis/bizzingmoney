@@ -58,6 +58,15 @@ export function heroImg(look, cls = '', size = 384) {
   return `<img class="gk-hero${cls ? ' ' + cls : ''}" src="${heroSrc(look)}" alt="" width="${size}" height="${size}" decoding="async" draggable="false">`;
 }
 
+/* the game's picture, live: its painted scene (public/games, tools/gemini-art.py) with its
+   character stood on the left — the start page draws exactly what its tile on Play shows
+   (tools/play-cards.mjs reads HERO_AT from here, so the two cannot drift) */
+export const HERO_AT = { x: 0.043, y: 0.1, s: 0.9 };
+export function sceneBox(look) {
+  const k = lookOf(look) || 'sc';
+  return `<div class="gk-herobox gk-scene" aria-hidden="true" style="--scene:url(./games/scene-${k}-day.webp);--scene-dusk:url(./games/scene-${k}-dusk.webp)">${heroImg(k)}</div>`;
+}
+
 const XI = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 /* the ONE way out: the left end of the top row, on every screen of every game */
 export function exitBtn(label = 'Leave the game', act = 'gquit', arg = '') {
@@ -207,6 +216,9 @@ html[data-bz-dark] .gk .gintro::before{content:none}
 .gk-start .gk-big{font:900 clamp(38px,11vw,72px)/.95 var(--ui);letter-spacing:-.045em;color:var(--gi);margin:6px 0 0;padding-bottom:.1em;text-wrap:balance}
 .gk-start .gk-herobox{height:clamp(120px,24vh,230px);display:flex;justify-content:center}
 .gk-start .gk-herobox .gk-hero{height:100%;width:auto}
+.gk-start .gk-herobox.gk-scene{position:relative;display:block;width:min(100%,560px,calc(clamp(150px,30vh,315px) * 16 / 9));height:auto;aspect-ratio:16/9;background:var(--scene) center/cover no-repeat}
+html[data-bz-dark] .gk-start .gk-herobox.gk-scene{background-image:var(--scene-dusk)}
+.gk-start .gk-herobox.gk-scene .gk-hero{position:absolute;left:${HERO_AT.x * 100}%;top:${HERO_AT.y * 100}%;height:${HERO_AT.s * 100}%;width:auto;aspect-ratio:1}
 .gk-start ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;width:min(100%,560px);text-align:left}
 .gk-start ol li{display:flex;gap:12px;align-items:flex-start;background:var(--block);color:var(--ink);border-radius:20px;padding:12px 14px;box-shadow:0 5px 0 var(--edge);font-weight:650;font-size:15.5px;line-height:1.35}
 .gk-start ol li .k{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;font:900 15px/1 var(--ui);color:#14161A;background:var(--k1)}
@@ -313,17 +325,57 @@ export function fieldColours(look, dark = false) {
   const L = LOOKS[lookOf(look)] || LOOKS.sc;
   return dark ? L.dusk : L.day;
 }
-export function stageField(ctx, W, H, look, { dark = false, r = 20 } = {}) {
+/* ── THE PAINTED ART (tools/gemini-art.py): a canvas game's backdrop and its props are painted
+   files in public/games/, drawn with an AI image model from written briefs. Each is asked for
+   the first time a frame wants it and drawn from the frame after it has loaded; until then
+   the field and the code-drawn props stand in, so a scene never blanks (and node, which loads
+   no pictures, always draws the fallback). */
+const ART = {};
+export function paintedArt(name) {
+  if (typeof Image === 'undefined') return null;
+  let a = ART[name];
+  if (!a) {
+    a = ART[name] = { img: new Image(), ok: false };
+    a.img.onload = () => { a.ok = !!(a.img.naturalWidth || a.img.width); };
+    a.img.decoding = 'async'; a.img.src = `./games/${name}.webp`;
+  }
+  return a.ok ? a.img : null;
+}
+/* a painted prop, fitted inside its box (bottom-centred, never stretched), a touch dimmer at dusk */
+export function drawSprite(ctx, name, x, y, w, h, dark = false) {
+  const im = paintedArt(name);
+  if (!im) return false;
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(w / iw, h / ih), dw = iw * k, dh = ih * k;
+  if (dark) { ctx.save(); ctx.filter = 'brightness(.8) saturate(.92)'; }
+  ctx.drawImage(im, x + (w - dw) / 2, y + h - dh, dw, dh);
+  if (dark) ctx.restore();
+  return true;
+}
+const clipField = (ctx, W, H, k) => { ctx.beginPath(); ctx.moveTo(k, 0); ctx.arcTo(W, 0, W, H, k); ctx.arcTo(W, H, 0, H, k); ctx.arcTo(0, H, 0, 0, k); ctx.arcTo(0, 0, W, 0, k); ctx.closePath(); ctx.clip(); };
+/* a band of the painted backdrop drawn again, over what stands behind it (the shop's counter
+   in front of its customer) */
+export function plateBand(ctx, img, W, H, y0, y1 = H, r = 20) {
+  if (!img) return;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  ctx.save(); clipField(ctx, W, H, Math.min(r, W / 2, H / 2));
+  ctx.drawImage(img, 0, (y0 / H) * ih, iw, ((y1 - y0) / H) * ih, 0, y0, W, y1 - y0);
+  ctx.restore();
+}
+/* the field, and over it the scene's painted backdrop once it has loaded (`scene`: cc, cr, yard,
+   dock, shop, desk, map). Returns the backdrop drawn, or null while the field stands alone. */
+export function stageField(ctx, W, H, look, { dark = false, r = 20, scene = '' } = {}) {
   const [, g2] = fieldColours(look, dark), k = Math.min(r, W / 2, H / 2);
   ctx.clearRect(0, 0, W, H);
   ctx.save();
-  ctx.beginPath(); ctx.moveTo(k, 0); ctx.arcTo(W, 0, W, H, k); ctx.arcTo(W, H, 0, H, k); ctx.arcTo(0, H, 0, 0, k); ctx.arcTo(0, 0, W, 0, k); ctx.closePath();
-  ctx.clip();
+  clipField(ctx, W, H, k);
   ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
   const t = combTile(dark), p = t && ctx.createPattern ? ctx.createPattern(t, 'repeat') : null;
   if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); }
   const disc = ctx.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.5, Math.min(W, H) * 0.5);
   disc.addColorStop(0, dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.28)'); disc.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = disc; ctx.fillRect(0, 0, W, H);
+  const img = scene ? paintedArt(`plate-${scene}-${dark ? 'dusk' : 'day'}`) : null;
+  if (img) ctx.drawImage(img, 0, 0, W, H);
   ctx.restore();
+  return img;
 }

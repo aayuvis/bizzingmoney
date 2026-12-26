@@ -539,7 +539,7 @@ export function mainStreet(opts = {}) {
       /* a board bought in the Shop (familyviews.js EXTRAS) paints the middle as its world */
       const skin = BOARD_SKIN[((sim.kid(R.s) || {}).fam || {}).board];
       const middle = `<div class="msmid${skin ? ' skinned' : ''}" style="grid-row:2/6;grid-column:2/6;display:flex;flex-direction:column;gap:8px;
-        padding:10px;background:${skin ? `linear-gradient(color-mix(in srgb,var(--surface) 78%,transparent),color-mix(in srgb,var(--surface) 78%,transparent)),url(${plateFor(skin, !!R.dark)}) center/cover` : 'color-mix(in srgb,var(--surface) 86%,transparent)'};border-radius:10px;overflow:auto">
+        padding:10px;background:linear-gradient(color-mix(in srgb,var(--surface) ${skin ? 78 : 52}%,transparent),color-mix(in srgb,var(--surface) ${skin ? 78 : 52}%,transparent)),url(${skin ? plateFor(skin, !!R.dark) : `./games/plate-street-${R.dark ? 'dusk' : 'day'}.webp`}) center/cover,color-mix(in srgb,var(--surface) 86%,transparent);border-radius:10px;overflow:auto">
         <div class="row" style="gap:8px;flex-wrap:wrap">
           ${g.players.map((x) => `<span class="pill ${x === p ? 'gold' : ''}" style="font-size:10px">
             ${esc(x.name)} ${x.cash}</span>`).join('')}

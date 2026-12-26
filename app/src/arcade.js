@@ -28,7 +28,7 @@ import { NEEDS, SS_EXAMPLES } from './smartsim.js';
 import { CC, CC_MAX, ccYear, ccBands, ccClose, ccScore } from './climbsim.js';
 import { trainStyle } from './trainstyle.js';
 import { tabName } from './tabs.js';
-import { stageField, LOOKS, lookOf, heroImg, heroSrc, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
+import { stageField, drawSprite, LOOKS, lookOf, heroImg, heroSrc, sceneBox, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
 
 import { GAMES, GAME_ACTS, COVER_ALIAS, GROUP } from './gamelist.js';
 
@@ -357,7 +357,7 @@ export function introView(id) {
     ${top({ title: '', exitAct: 'gback', exitLabel: 'Close — back to ' + tabName(R.n5tab || 'explore') })}
     <section class="gk-start" aria-labelledby="gi-h">
       <div class="gintro" data-look="${lookOf(id)}">
-        <div class="gk-herobox" aria-hidden="true">${heroImg(id)}</div>
+        ${sceneBox(id)}
         <h1 id="gi-h" class="gk-big">${esc(g.name)}</h1>
         ${(c.bests || {})[id] != null && id !== 'sc' ? `<p class="gk-under">Your best: <b class="tabnum">${c.bests[id]}</b> · beat it, or try another level</p>` : ''}
         <ol>${how.map((h, i) => `<li><span class="k">${i + 1}</span><span>${esc(h)}</span></li>`).join('')}</ol>
@@ -955,14 +955,14 @@ function compoundClimb(seed = 8821) {
     const dark = !!R.dark, ink = dark ? '#F4EEE4' : '#1C2A2E', t = look.clock;
     ctx.clearRect(0, 0, W, H);
     const done = fxl.begin(ctx);
-    stageField(ctx, W, H, 'cc', { dark });
-    /* a pool of light behind the tower, and the floor it stands on */
+    const plated = stageField(ctx, W, H, 'cc', { dark, scene: 'cc' });
+    /* a pool of light behind the tower, and the floor it stands on (the painted yard has its own) */
     const glow = ctx.createRadialGradient(TX, PLINTH - 60, 10, TX, PLINTH - 60, 200);
     glow.addColorStop(0, dark ? 'rgba(255,214,120,.22)' : 'rgba(255,246,214,.55)'); glow.addColorStop(1, 'rgba(255,246,214,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     const floor = ctx.createLinearGradient(0, PLINTH + 8, 0, H);
     floor.addColorStop(0, 'rgba(60,36,12,0)'); floor.addColorStop(1, dark ? 'rgba(8,10,20,.6)' : 'rgba(60,36,12,.32)');
-    ctx.fillStyle = floor; ctx.fillRect(0, PLINTH, W, H - PLINTH);
+    if (!plated) { ctx.fillStyle = floor; ctx.fillRect(0, PLINTH, W, H - PLINTH); }
 
     /* the target: a glowing line and a flag on a pole */
     const yT = yOf(TARGET), met = st.money >= TARGET;
@@ -1008,7 +1008,8 @@ function compoundClimb(seed = 8821) {
 
     /* the plinth: a crate, with its shadow on the floor */
     shadow(ctx, TX, PLINTH + 36, 150, dark ? 0.4 : 0.26);
-    crate(ctx, TX - 52, PLINTH, 104, 34, dark ? '#A8743E' : '#C98A46');
+    if (!(drawSprite(ctx, 'sprite-crate-0', TX - 54, PLINTH - 4, 56, 40, dark) && drawSprite(ctx, 'sprite-crate-2', TX - 2, PLINTH - 4, 56, 40, dark)))
+      crate(ctx, TX - 52, PLINTH, 104, 34, dark ? '#A8743E' : '#C98A46');
 
     /* how far this year could swing: grows with the charge, and grows faster on the bottom */
     if (st.holding && st.charge > 2) {
@@ -1104,6 +1105,8 @@ function compoundClimb(seed = 8821) {
 
   return {
     id: 'cc', st, release, kn,
+    /* one frame onto a given context (the tests' recorder) */
+    __paint: (c2) => { const keep = ctx; ctx = c2; try { draw(); } finally { ctx = keep; } },
     mount() {
       warmFonts();
       cv = document.getElementById('ccCanvas');
@@ -1577,6 +1580,13 @@ function changeRush(seed = playSeed()) {
     /* coins peeking out of the top, more of them the closer you are */
     const peek = Math.min(5, Math.ceil(Math.min(1, st.got / st.target) * 5));
     for (let i = 0; i < peek; i++) coin(ctx, -14 + i * 7, -22 - (i % 2) * 3, 6);
+    /* the painted pouch, once it has loaded: a catch glows green under it, an overpay red */
+    if (st.flash < -0.1 || st.flash > 0.1) {
+      const gl = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
+      gl.addColorStop(0, st.flash > 0 ? 'rgba(80,220,140,.85)' : 'rgba(240,80,60,.85)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.fill();
+    }
+    if (drawSprite(ctx, 'sprite-pouch-0', -40, -40, 80, 64, R.dark)) { ctx.restore(); return; }
     const g = ctx.createRadialGradient(-10, -4, 4, 0, 4, 40);
     const tint = st.flash < -0.1 ? ['#E8846F', '#B23A2E', '#6A1A12'] : st.flash > 0.1 ? ['#9BE3B8', '#2FA866', '#15532F'] : ['#D9965A', '#A8642C', '#5A3010'];
     g.addColorStop(0, tint[0]); g.addColorStop(0.6, tint[1]); g.addColorStop(1, tint[2]);
@@ -1602,12 +1612,14 @@ function changeRush(seed = playSeed()) {
     const dark = !!R.dark, t = look.clock;
     ctx.clearRect(0, 0, W, H);
     const done = fxl.begin(ctx);
-    stageField(ctx, W, H, 'cr', { dark });
-    /* four lanes, four soft beams of light; yours is the bright one */
+    const plated = stageField(ctx, W, H, 'cr', { dark, scene: 'cr' });
+    /* four lanes, four soft beams of light; yours is the bright one (the painted hall has the
+       other three's light already) */
     const lw = W / LANES;
     ctx.save(); ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
     for (let i = 0; i < LANES; i++) {
       const on = i === st.lane, x = i * lw, cx = x + lw / 2;
+      if (plated && !on) continue;
       /* a shaft of light, widening as it falls, brightest where it meets the ground */
       const g = ctx.createLinearGradient(0, 0, 0, H);
       /* light, not paint: white on the game's colour, so the field stays the look's (gamekit.js) */
@@ -1628,7 +1640,7 @@ function changeRush(seed = playSeed()) {
     /* the ground the purse sits on */
     const gr = ctx.createLinearGradient(0, H - 46, 0, H);
     gr.addColorStop(0, 'rgba(20,22,26,0)'); gr.addColorStop(1, dark ? 'rgba(8,10,20,.55)' : 'rgba(20,22,26,.18)');
-    ctx.fillStyle = gr; ctx.fillRect(0, H - 46, W, 46);
+    if (!plated) { ctx.fillStyle = gr; ctx.fillRect(0, H - 46, W, 46); }
     /* the falling coins, each with a faint streak behind it */
     st.drops.forEach((d, i) => {
       const x = LX(d.lane) + (still() ? 0 : Math.sin(d.y * 0.035 + i) * 2), rad = coinStyle(d.v).r;
@@ -1699,6 +1711,7 @@ function changeRush(seed = playSeed()) {
   return {
     id: 'cr',
     st, advance,
+    __paint: (c2) => { const keep = ctx; ctx = c2; try { draw(); } finally { ctx = keep; } },
     mount() {
       warmFonts();
       cv = document.getElementById('crCanvas');

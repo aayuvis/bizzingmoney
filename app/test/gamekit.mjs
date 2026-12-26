@@ -174,5 +174,53 @@ console.log('\nThe games\' one kit · gamekit.js\n' + '─'.repeat(56));
   ok('a canvas game\'s field is its own look\'s colour, day and dusk', !wrong.length, wrong.join(' '));
 }
 
+/* ── the painted scenes (owner, 26 Dec 2026: "Graphics are shit. use gemini"): every canvas game
+   draws its own painted backdrop over its field once the file has loaded, day and dusk, and its
+   painted props — and the field alone (never a blank) until then ── */
+{
+  const { existsSync } = await import('node:fs');
+  const loaded = [];
+  /* a picture that loads at once, as a browser's would a moment later */
+  globalThis.Image = class { set src(v) { this._src = v; this.naturalWidth = 720; this.naturalHeight = 600; loaded.push(v); Promise.resolve().then(() => this.onload && this.onload()); } get src() { return this._src; } };
+  const recorder = () => { const draws = [];
+    const grad = () => ({ addColorStop() {} });
+    const ctx = new Proxy({}, { get: (o, k) => k === 'drawImage' ? (im, ...a) => draws.push([im && im._src, ...a]) : k === 'measureText' ? () => ({ width: 10 })
+      : k === 'createRadialGradient' || k === 'createLinearGradient' ? grad : k === 'createPattern' ? () => null : typeof k === 'string' && k in o ? o[k] : () => {},
+    set: (o, k, v) => { o[k] = v; return true; } });
+    return { ctx, draws }; };
+  const frame = async (g) => { g.__paint(recorder().ctx); await new Promise((r) => setTimeout(r, 0)); const r = recorder(); g.__paint(r.ctx); return r.draws; };
+  const plateOf = (d, name, W, H) => d.find((x) => x[0] === `./games/${name}.webp` && x[1] === 0 && x[2] === 0 && x[3] === W && x[4] === H);
+  const has = (d, re) => d.some((x) => re.test(x[0] || ''));
+  const bad = [];
+  for (const dark of [false, true]) {
+    R.dark = dark; const t = dark ? 'dusk' : 'day';
+    fresh(); AR.startGame('cc', 5, 'standard'); let d = await frame(R.game);
+    if (!plateOf(d, `plate-cc-${t}`, 360, 350)) bad.push(`cc:${t}`);
+    if (!has(d, /sprite-crate-/)) bad.push(`cc:${t}:plinth`);
+    AR.quitGame();
+    fresh(); AR.startGame('cr', 5, 'standard'); d = await frame(R.game);
+    if (!plateOf(d, `plate-cr-${t}`, 360, 300)) bad.push(`cr:${t}`);
+    if (!has(d, /sprite-pouch-0/)) bad.push(`cr:${t}:pouch`);
+    AR.quitGame();
+    for (const [job, scene, prop] of [['crates', 'yard', /sprite-crate-/], ['haul', 'yard', /sprite-sack-/], ['cargo', 'dock', /sprite-barrel-/], ['counter', 'shop', /sprite-person-/], ['books', 'desk', null], ['errands', 'map', null]]) {
+      fresh(); const g = startJobGame(job, () => {}, { tier: 'standard', seed: 11 }); d = await frame(g);
+      if (!plateOf(d, `plate-${scene}-${t}`, 360, 300)) bad.push(`${job}:${scene}:${t}`);
+      if (prop && !has(d, prop)) bad.push(`${job}:${t}:${prop.source}`);
+      if (g.stop) g.stop();
+    }
+    fresh(); const { mainStreet } = await import('../src/board.js'); const v = mainStreet({ seed: 3 }).view();
+    if (!v.includes(`./games/plate-street-${t}.webp`)) bad.push(`mn:${t}`);
+  }
+  R.dark = false;
+  const files = [...new Set(loaded)].filter((u) => !existsSync(new URL('../public/' + u.replace(/^\.\//, ''), import.meta.url)));
+  ok('every canvas game draws its own painted backdrop once it has loaded, day and dusk, with its painted props (and Main Street paints its square)', !bad.length && loaded.length > 0, bad.join(' '));
+  ok('…and every painted file a game asks for is one the app ships', !files.length, files.join(' '));
+  /* and until a picture loads, the field stands alone: a scene never blanks */
+  globalThis.Image = class {};
+  const KIT = await import('../src/gamekit.js');
+  const r0 = recorder(); const got = KIT.stageField(r0.ctx, 360, 300, 'cr', { scene: 'not-loaded-yet' });
+  ok('…and before its backdrop has loaded a game draws its field, never a blank', got === null && !r0.draws.length);
+}
+
 console.log('─'.repeat(56) + `\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

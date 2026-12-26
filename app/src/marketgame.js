@@ -30,7 +30,7 @@ import { PESTEL } from '../content/events.js';
 import { simulate, priceSeries, explainYear, GAME_YEARS } from './gamemarket.js';
 import { annualReport, shareholderLetter } from './reports.js';
 import * as sim from './sim.js';
-import { kitStyle, top, heroImg, heroSrc, endCard as kitEnd, payPill, kbd } from './gamekit.js';
+import { kitStyle, top, heroImg, heroSrc, sceneBox, endCard as kitEnd, payPill, kbd } from './gamekit.js';
 import { R } from './runtime.js';
 
 const K = () => sim.kid(R.s);
@@ -224,7 +224,7 @@ function viewPick(g) {
   return `<div class="stack">
     ${leave({ title: '' })}
     <section class="gk-start">
-      <div class="gk-herobox" aria-hidden="true">${heroImg('m40')}</div>
+      ${sceneBox('m40')}
       <h1 class="m40title gk-big">The Market Game</h1>
       <section class="card m40how" aria-labelledby="m40how-h">
         <div class="eyebrow" id="m40how-h">How to play</div>
