@@ -98,8 +98,10 @@ await browser.close();
   const wrong = tiles.filter((t) => !COVERS[id(t)] || t.day !== COVERS[id(t)].src || t.night !== COVERS[id(t)].night || t.look !== lookOf(id(t)));
   ok('every tile on Play draws its own picture, day and dusk, in its own look', tiles.length === CARDS.length && !wrong.length && new Set(tiles.map((t) => t.day)).size === tiles.length,
     `${tiles.length} tiles${wrong.length ? ' · wrong: ' + wrong.map(id).join(',') : ''}`);
-  const starts = GAMES.map((g) => g.id).filter((g) => !AR.introView(g).includes(`src="${heroSrc(g)}"`));
-  ok('every start page stands its own character in the middle', !starts.length, starts.join(','));
+  const starts = GAMES.map((g) => g.id).filter((g) => { const v = AR.introView(g); return !v.includes(`src="${heroSrc(g)}"`) || !v.includes(`./games/scene-${lookOf(g)}-day.webp`) || !v.includes(`./games/scene-${lookOf(g)}-dusk.webp`); });
+  ok('every start page stands its own character on its own painted scene, day and dusk — the picture its tile shows', !starts.length, starts.join(','));
+  const scenes = Object.keys(LOOKS).flatMap((k) => ['day', 'dusk'].map((t) => `games/scene-${k}-${t}.webp`)).filter((f) => !existsSync(pub(f)));
+  ok('every look has its painted scene, day and dusk, as a file the app ships', !scenes.length, scenes.join(' '));
 }
 
 console.log('─'.repeat(56) + `\n${pass}/${pass + fail} passed`);
