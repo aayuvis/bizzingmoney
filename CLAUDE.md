@@ -145,6 +145,9 @@ not aspirational. The short version:
   A game's picture on Play is drawn by `tools/play-cards.mjs` from its look — run it again when a look changes;
   `test/play-pictures.mjs` reads the colour back out of every picture. No game counts answers "in a row".
   A canvas game's scene is drawn on `stageField()` (the look's own field, comb and disc), never on the town's painting.
+  Its painted backdrop (`stageField({ scene })`) and props (`drawSprite()`) are files in `public/games/`, drawn by an AI
+  image model from the briefs in `tools/gemini-art.py` (key and model from the environment only); every number, word and
+  piece of gameplay stays drawn in code on top, and the field stands in until a picture loads (`test/gamekit.mjs`).
 - **A keepsake is kept, never given.** The first receipt is counted from the ledger
   (`sim.buyFromShop`); nothing on the Collection shelf arrives for showing up.
 
