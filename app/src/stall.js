@@ -200,10 +200,10 @@ export function stallGame(ctx, seed) {
     return `<div class="stack">${ctx.hud([chip(), `Box ${M(s.cash)}`, s.owned ? `${esc(S.GOALS[s.goal].id === 'cart' ? 'Cart' : 'Sign')} ✓` : `Jar ${M(s.jar)}`], { title: `Week ${info.n} of ${info.of} · plan`, prog: [info.n - 1, info.of, `Week ${info.n} of ${info.of}`], pill: `<span class="${sum.after < 0 ? 'so-neg' : ''}">${M(sum.after)}</span>`, pillLabel: 'left on market morning' })}
     ${stage(`
       ${info.n === 1 ? `<div class="so-card so-howto" role="note"><div class="eyebrow">Your first week, in four moves</div>
-        <ol class="so-steps"><li><span class="so-k">1</span>Read the week ahead: the weather and the town change what sells.</li>
-          <li><span class="so-k">2</span>Buy a few of each with <b>+</b>. Watch what it leaves in the box.</li>
-          <li><span class="so-k">3</span>Set each price where the strip says enough people will pay.</li>
-          <li><span class="so-k">4</span>Put a little in the cart jar, then open the stall.</li></ol></div>` : ''}
+        <ol class="so-steps"><li><span class="so-k">1</span><span>Read the week ahead: the weather and the town change what sells.</span></li>
+          <li><span class="so-k">2</span><span>Buy a few of each with <b>+</b>. Watch what it leaves in the box.</span></li>
+          <li><span class="so-k">3</span><span>Set each price where the strip says enough people will pay.</span></li>
+          <li><span class="so-k">4</span><span>Put a little in the cart jar, then open the stall.</span></li></ol></div>` : ''}
       <div class="so-card so-ahead">
         <div class="eyebrow">The week ahead</div>
         ${info.weatherOn ? `<div class="so-row"><span class="so-ic">${ico(info.weather.icon, info.weather.em, 26)}</span><span class="grow"><b>${esc(info.weather.name)}</b><span class="small"> · ${esc(info.weather.says)}</span></span></div>`
