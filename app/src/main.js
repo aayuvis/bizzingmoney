@@ -180,7 +180,9 @@ function writeHash() {
      reopens it (audit v4, C2); questions asked again later are not stops and stay off it */
   const open = u.nav === 'learn' && C().learn.openCard, oc = open && cardById(open);
   /* the five tabs by their own names (#/today … #/me); an open stop is still #/atlas/<id> */
-  const name = u.nav === 'home' ? 'today' : u.nav === 'play' && !R.game && !R.gameIntro ? 'explore' : u.nav === 'learn' ? (oc && isLesson(oc) ? 'atlas' : 'learn') : u.nav;
+  /* (Play with no game is drawn as Explore but keeps #/play: a game whose module is still
+     loading passes through that state, and a second hash written under it quits the game) */
+  const name = u.nav === 'home' ? 'today' : u.nav === 'learn' ? (oc && isLesson(oc) ? 'atlas' : 'learn') : u.nav;
   const h = '#/' + name + (u.nav === 'money' ? '/' + u.sub : '') + (oc && isLesson(oc) ? '/' + oc.id : '')
     + (u.nav === 'story' ? '/' + (R.storyAt || 'market') : '')
     + (u.nav === 'collection' && R.colTab && R.colTab !== 'avatars' ? '/' + R.colTab : '');
@@ -288,6 +290,8 @@ function render() {
   if (nav === 'feed' && R.lastNav !== 'feed') FEED.resetVisit();
   const moved = R.lastNav !== undefined && R.lastNav !== nav;   /* a new screen, not a redraw */
   R.lastNav = nav;
+  /* a celebration belongs to the screen it was for: it never falls on to the next one's honey button */
+  if (moved) document.querySelectorAll('.conf').forEach((w) => { if (Date.now() - (+w.dataset.t || 0) > 800) w.remove(); });
 
   dressWorld(c);
   /* The five tabs (tabs.js, owner 26 Dec 2026): Bee's layout replaces the family top bar.
@@ -926,8 +930,8 @@ on('sessionStop', () => { R.session = null; render(); });
 on('sessionEnd', () => {
   const c = C(), sum = SESSION.finish(c, sim, (R.session && R.session.t) || Date.now());
   R.session = null; sim.save(R.s);
-  sfx.level(); confetti(50);
-  R.overlay = { kind: 'sessionDone', sum }; R.s.ui.nav = 'home'; writeHash(); render();
+  sfx.level();
+  R.overlay = { kind: 'sessionDone', sum }; R.s.ui.nav = 'home'; writeHash(); render(); confetti(50);
 });
 
 on('nav', (k) => {
@@ -972,9 +976,9 @@ on('travel', (i) => {
   sim.travel(c, +i);
   const w = WORLDS[+i];
   family.milestone(c.name, 'world', w.name);
-  sfx.level(); confetti(35);
+  sfx.level();
   R.overlay = { kind: 'world', world: w };
-  R.s.ui.nav = 'home'; render();
+  R.s.ui.nav = 'home'; render(); confetti(35);
 });
 on('putRight', (id) => {
   const c = C();
@@ -1095,11 +1099,12 @@ on('obCur', (cur) => {
   R.s.ui = { nav: 'home', sub: 'wallet' };
   setCurrency(cur);
   R.fields = {}; draft = { step: 0 }; R.adding = false;
-  sfx.level(); confetti(40); render();
+  sfx.level(); render();
   /* A3 · time to first learning: the household's first child goes from the band tap
      straight into their first stop — the same one Continue would open (nextStep), with
      Home one tap away. A second child added later lands on Home as before. */
   if (firstChild) goContinue();
+  confetti(40);
 });
 
 /* town */

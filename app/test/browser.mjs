@@ -37,11 +37,11 @@ const browser = await chromium.launch({ executablePath: exe });
 
 /* the one filled button: a .btn that is not ghost, visible, and not inside a
    closed fold */
-const PRIMARY = () => [...document.querySelectorAll('.btn:not(.ghost), .bz-btn:not(.out)')].filter((b) => {
+const PRIMARY = () => [...document.querySelectorAll('.btn:not(.ghost), .bz-btn:not(.out), .n5-go')].filter((b) => {
   if (!b.offsetParent || b.disabled) return false;
   for (let p = b.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && !p.open) return false;
   return true;
-}).map((b) => b.closest('.continue, [data-bz=next]') ? 'continue' : (b.textContent || '').trim().slice(0, 30));
+}).map((b) => b.closest('.continue, [data-n5=next]') ? 'continue' : (b.textContent || '').trim().slice(0, 30));
 
 /* WCAG relative luminance contrast of every visible text node's colour against
    the nearest opaque background behind it. Text on a painting (the Continue
@@ -112,8 +112,7 @@ async function run(label, vp, isMobile, scheme) {
   await page.waitForFunction(() => /^#\/atlas\/c1a$/.test(location.hash));
   ok(`${label}: the band tap opens the first stop straight away`, /Money is an agreement/.test(await page.textContent('main h1')), await page.textContent('main h1'));
   await page.evaluate(() => { location.hash = '#/home'; });
-  await page.waitForSelector('[data-bz=next]');
-  ok(`${label}: setup is a name, a face and a band — and the face is in the top bar`, await page.locator('[data-bz=kid] img[src*="mango"]').count() === 1);
+  await page.waitForSelector('[data-n5=next]');
   await page.waitForTimeout(3600);                 /* let the welcome confetti finish */
   await page.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); });
   await shot('1-home');
@@ -122,10 +121,10 @@ async function run(label, vp, isMobile, scheme) {
   const prim = await page.evaluate(PRIMARY);
   ok(`${label}: Continue is the only filled button on Home`, prim.length === 1 && prim[0] === 'continue', JSON.stringify(prim));
   /* L4 · above the fold on a phone, clear of the tab bar */
-  const fold = await page.evaluate(() => { const b = document.querySelector('[data-bz=continue]').getBoundingClientRect(); const t = document.querySelector('[data-bz=tabbar]'); const top = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : innerHeight; return { bottom: b.bottom, limit: top }; });
+  const fold = await page.evaluate(() => { const b = document.querySelector('[data-n5=go]').getBoundingClientRect(); const t = document.querySelector('.n5-bar'); const top = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : innerHeight; return { bottom: b.bottom, limit: top }; });
   ok(`${label}: Continue sits above the fold`, fold.bottom <= fold.limit, `button ends ${Math.round(fold.bottom)} / ${Math.round(fold.limit)}`);
   /* B3 · progress beside it */
-  ok(`${label}: Home shows where the child is beside Continue`, /Stop \d+ of \d+/.test(await page.textContent('[data-bz=next]')));
+  ok(`${label}: Home shows where the child is beside Continue`, /Stop \d+ of \d+/.test(await page.textContent('[data-n5=next]')));
   await a11y('Home'); await noOverflow('Home');
   /* N2 · what the first screen cost, uncompressed (the test server does not
      gzip, so this overstates what a phone downloads) */
@@ -139,27 +138,32 @@ async function run(label, vp, isMobile, scheme) {
   const contrastHome = await page.evaluate(CONTRAST);
   ok(`${label}: text on Home meets WCAG AA contrast (${scheme})`, contrastHome.length === 0, contrastHome.slice(0, 4).join(' | '));
 
+  /* (26 Dec 2026) there is no top bar (checked after the first screen is weighed): the face is Me's own, a tap away */
+  await page.evaluate(() => { location.hash = '#/me'; }); await page.waitForSelector('.n5-av');
+  ok(`${label}: setup is a name, a face and a band — and the face is on Me`, await page.locator('.n5-av img[src*="mango"]').count() === 1);
+  await page.evaluate(() => { location.hash = '#/today'; }); await page.waitForSelector('[data-n5=next]');
   /* B2 · Home and Learn agree on the next step */
-  const homeNext = (await page.textContent('[data-bz=next] h3')).trim();
+  const homeNext = (await page.textContent('[data-n5=next] .n5-big')).trim();
   await goto('#/learn');
   const learnNext = (await page.textContent('.upnext .untitle')).trim();
   ok(`${label}: Home and Learn name the same next step`, homeNext === learnNext, `${homeNext} / ${learnNext}`);
   await a11y('Atlas'); await noOverflow('Atlas');
   await page.waitForTimeout(300);
   ok(`${label}: every picture on Learn loads`, !(await broken()).length, (await broken()).join(' '));
-  await goto('#/arcade');
+  /* the games' covers are Explore's tiles now (arcade.js coverOf, through tabs.js) */
+  await goto('#/arcade'); await page.waitForFunction(() => document.querySelectorAll('[data-door^="game:"] img').length >= 10, null, { timeout: 8000 }).catch(() => {});
   const coversOk = await page.evaluate(async () => {
-    const urls = [...document.querySelectorAll('.cover')].map((el) => (getComputedStyle(el).getPropertyValue('--cover').match(/url\(["']?([^"')]+)/) || [])[1]).filter(Boolean);
+    const urls = [...document.querySelectorAll('[data-door^="game:"] img')].map((el) => el.getAttribute('src')).filter(Boolean);
     const res = await Promise.all(urls.map((u) => fetch(u).then((r) => r.ok).catch(() => false)));
     return { n: urls.length, bad: res.filter((x) => !x).length };
   });
-  ok(`${label}: every Arcade cover is a file that loads`, coversOk.n > 5 && coversOk.bad === 0, JSON.stringify(coversOk));
+  ok(`${label}: every game tile on Explore wears a cover that loads`, coversOk.n > 5 && coversOk.bad === 0, JSON.stringify(coversOk));
   await goto('#/learn');
   await shot('2-learn');
 
   /* F3 · a game opens on its title card; Start plays it over its painting; an answer moves */
-  await goto('#/arcade');
-  await page.click('.cover[data-arg="sc"]'); await page.waitForTimeout(250);
+  await goto('#/arcade'); await page.waitForSelector('[data-door="game:sc"]');
+  await page.click('[data-door="game:sc"]'); await page.waitForTimeout(250);
   /* ported (26 Dec 2026, the games' one look): the title card is the game's LOOK — its own colour and its own
      character — where it used to be its painting */
   const intro = await page.evaluate(() => { const st = document.querySelector('.gk[data-look]'); return { h: (document.querySelector('.gintro h1') || {}).textContent, n: document.querySelectorAll('.gintro li').length,
@@ -184,14 +188,15 @@ async function run(label, vp, isMobile, scheme) {
   /* B6 · back stays in the app */
   /* navigate the way a child does — through the app — so the history under
      test is the app's own, not entries this test wrote */
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
   await page.evaluate(() => window.BZF.fire('nav', 'learn')); await page.waitForTimeout(250);
   await page.evaluate(() => window.BZF.fire('nav', 'money')); await page.waitForTimeout(250);
   for (let i = 0; i < 2; i++) { await page.goBack({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(300); }
-  ok(`${label}: the back button stays inside the app`, page.url().startsWith(URL0) && /#\/home/.test(page.url()), page.url());
+  /* #/home is Today now: arriving there is spelled #/today, by replacing, so back does not bounce */
+  ok(`${label}: the back button stays inside the app`, page.url().startsWith(URL0) && /#\/(home|today)$/.test(page.url()), page.url());
 
   /* M3 · the grown-ups area needs the PIN */
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
   await page.evaluate(() => window.BZF.fire('nav', 'parents'));
   await page.waitForTimeout(300);
   ok(`${label}: the grown-ups area asks for the PIN`, await page.locator('[data-field="pin"]').count() === 1);
@@ -213,8 +218,8 @@ async function run(label, vp, isMobile, scheme) {
   /* A8 · a new child reaches a right answer and a celebration inside two minutes */
   {
     const t0 = Date.now();
-    await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
-    await page.click('[data-bz=continue]'); await page.waitForTimeout(300);
+    await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
+    await page.click('[data-n5=go]'); await page.waitForTimeout(300);
     let celebrated = false, gotRight = false;
     for (let guard = 0; guard < 8 && !celebrated; guard++) {
       if (await page.locator('[data-act="cardDone"]').count()) { await page.click('[data-act="cardDone"]'); await page.waitForTimeout(300); celebrated = await page.evaluate(() => !!document.querySelector('.stopdone')); break; }
@@ -285,8 +290,8 @@ async function run(label, vp, isMobile, scheme) {
 
   /* FIX §1 · Change Rush plays on after catches with other coins falling: the
      loop that froze for good (arcade.js splice) runs eight seconds by keys */
-  await page.goto(URL0 + '#/arcade'); await page.waitForSelector('.cover[data-arg="cr"]');
-  await page.click('.cover[data-arg="cr"]'); await page.waitForTimeout(200);
+  await page.goto(URL0 + '#/arcade'); await page.waitForSelector('[data-door="game:cr"]');
+  await page.click('[data-door="game:cr"]'); await page.waitForTimeout(200);
   await page.click('[data-act="gbegin"]'); await page.waitForTimeout(300);
   const t0cr = await page.evaluate(() => window.BZF.R.game && window.BZF.R.game.st.t);
   for (let i = 0; i < 40; i++) { await page.keyboard.press(i % 3 ? 'ArrowRight' : 'ArrowLeft'); await page.waitForTimeout(200); }
@@ -312,7 +317,7 @@ async function run(label, vp, isMobile, scheme) {
   /* N12 · confetti never lands on Continue */
   const conf = await page.evaluate(async () => {
     window.BZF.confetti(70);
-    const b = (document.querySelector('[data-bz=continue]') || document.querySelector('.town')).getBoundingClientRect();
+    const b = (document.querySelector('[data-n5=go]') || document.querySelector('.town')).getBoundingClientRect();
     let hits = 0;
     for (let k = 0; k < 14; k++) {
       await new Promise((r) => setTimeout(r, 250));
@@ -320,10 +325,10 @@ async function run(label, vp, isMobile, scheme) {
     }
     return hits;
   });
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=continue]');
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=go]');
   const conf2 = await page.evaluate(async () => {
     window.BZF.confetti(70);
-    const b = document.querySelector('[data-bz=continue]').getBoundingClientRect();
+    const b = document.querySelector('[data-n5=go]').getBoundingClientRect();
     let hits = 0;
     for (let k = 0; k < 14; k++) {
       await new Promise((r) => setTimeout(r, 250));
@@ -345,13 +350,14 @@ async function run(label, vp, isMobile, scheme) {
 const EMOJI = /\p{Extended_Pictographic}/u;
 async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
   const go = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(500); };
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
 
-  /* C5 · every main screen has one heading and a way back (the tabs, or ☰) */
+  /* C5 · every main screen has one heading and a way back: a tab's page has the five tabs
+     (Today among them), a screen below a tab has the frame's one close (26 Dec 2026) */
   const dead = [];
-  for (const r of ['#/town', '#/learn', '#/money', '#/play', '#/shop', '#/collection', '#/medals', '#/me', '#/mistakes', '#/words', '#/store', '#/market40']) {
+  for (const r of ['#/today', '#/review', '#/explore', '#/progress', '#/town', '#/learn', '#/money', '#/play', '#/shop', '#/collection', '#/medals', '#/me', '#/mistakes', '#/words', '#/store', '#/market40']) {
     await go(r);
-    const v = await page.evaluate(() => ({ h1: document.querySelectorAll('main h1').length, back: !!document.querySelector('[data-bz=menu]') && [...document.querySelectorAll('[data-bz=tabs] a[href="#/home"], [data-bz=tabbar] a[href="#/home"]')].some((t) => t.offsetParent) }));
+    const v = await page.evaluate(() => ({ h1: document.querySelectorAll('main h1').length, back: [...document.querySelectorAll('.n5-tab[href="#/today"], .n5-focus .n5-x')].some((t) => t.offsetParent) }));
     if (v.h1 !== 1 || !v.back) dead.push(r + ' ' + JSON.stringify(v));
   }
   ok(`${label}: every screen has one heading and a way back`, !dead.length, dead.slice(0, 3).join(' | '));
@@ -362,29 +368,38 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
   const kids = await page.evaluate(() => ({ n: document.querySelectorAll('.kidmenu .km-kid').length, on: document.querySelectorAll('.kidmenu .km-kid[aria-checked="true"]').length,
     rows: [...document.querySelectorAll('.kidmenu .km-row')].map((r) => r.getAttribute('data-act') + (r.getAttribute('data-arg') ? ':' + r.getAttribute('data-arg') : '')),
     add: /grown-ups/i.test((document.querySelector('.kidmenu [data-act="addKidGate"]') || {}).textContent || '') }));
-  ok(`${label}: the avatar menu lists every child (ticked), Collections, My progress, Settings and a PIN-guarded “Add a child”`, kids.n === 1 && kids.on === 1 && kids.rows.join() === 'colTab:medals,nav:me,settings,addKidGate' && kids.add, JSON.stringify(kids));
+  ok(`${label}: the avatar menu lists every child (ticked), Collections, My progress, Settings and a PIN-guarded “Add a child”`, kids.n === 1 && kids.on === 1 && kids.rows.join() === 'colTab:medals,nav:progress,settings,addKidGate' && kids.add, JSON.stringify(kids));
   /* Collections goes straight to the Collection on its Medals tab, Bee's layout: a card per group, "n/m won" */
   await page.click('.kidmenu [data-act="colTab"]'); await page.waitForSelector('.mgroup');
   const col = await page.evaluate(() => ({ hash: location.hash, menu: !!document.querySelector('.kidmenu'), groups: document.querySelectorAll('.mgroup').length,
     won: /\d+\/\d+ won/.test((document.querySelector('.mgroup-n') || {}).textContent || ''), tiles: document.querySelectorAll('.mtile').length, top: Math.round(scrollY) }));
   ok(`${label}: “Collections” opens the Collection on its Medals tab — eight groups, “n/m won”, every medal a tile`, col.hash === '#/collection/medals' && !col.menu && col.groups === 8 && col.won && col.tiles === 50 && col.top === 0, JSON.stringify(col));
   await page.evaluate(() => window.BZF.fire('kids')); await page.waitForTimeout(150);
-  await page.click('.kidmenu [data-act="nav"][data-arg="me"]'); await page.waitForTimeout(250);
-  ok(`${label}: “My progress” opens My page`, await page.evaluate(() => location.hash === '#/me' && !document.querySelector('.kidmenu')));
+  await page.click('.kidmenu [data-act="nav"][data-arg="progress"]'); await page.waitForTimeout(250);
+  ok(`${label}: “My progress” opens My progress (the old My page)`, await page.evaluate(() => location.hash === '#/progress' && !document.querySelector('.kidmenu') && !!document.querySelector('.pcard')));
+  /* …and Me carries the same doors as rows: Collections (Medals · Avatars · Worlds), My progress, Settings, Add a child */
+  await go('#/me');
+  const meRows = await page.evaluate(() => ({ hrefs: [...document.querySelectorAll('.n5-page a.n5-row')].map((a) => a.getAttribute('href')),
+    acts: [...document.querySelectorAll('.n5-page button.n5-row')].map((b) => b.dataset.act) }));
+  ok(`${label}: Me lists Collections (medals, avatars, worlds), My progress, Settings, Grown-ups, Help, Privacy, the Hive and a PIN-guarded “Add a child”`,
+    ['#/collection/medals', '#/collection', '#/collection/worlds', '#/progress', '#/parents'].every((h) => meRows.hrefs.includes(h)) && meRows.hrefs.some((h) => /Bizzing_Schedule/.test(h))
+    && ['settings', 'addKidGate', 'help', 'privacy', 'muteAll'].every((a) => meRows.acts.includes(a)), JSON.stringify(meRows));
+  await page.click('.n5-row[href="#/collection/medals"]'); await page.waitForSelector('.mgroup');
+  ok(`${label}: Me's Medals row opens the Collection on its Medals tab, in the frame, and its close comes back to Me`, await page.evaluate(() => location.hash === '#/collection/medals' && !!document.querySelector('.n5-focus .n5-x[aria-label$="Me"]')));
+  await page.click('.n5-x'); await page.waitForTimeout(250);
+  ok(`${label}: …back on Me`, await page.evaluate(() => location.hash === '#/me' && !!document.querySelector('.n5-page[data-page="me"]')));
   await go('#/home');
 
-  /* §3 §4 §6 · Bee's chrome and home, measured (integration/shell-check.mjs): the top bar,
-     the tab row or bottom bar, the three home rows, and the ☰ by keyboard (Esc, focus).
-     Measured with a two-digit coin balance, as Bee's reference was: the search pill is
-     pushed against the coin chip, so its x moves with the balance's digit count. */
-  await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('bizzing.wallet') || '{"v":1,"kids":{}}'); const k = w.kids.asha || (w.kids.asha = { coins: 0, ledger: [] }); k.coins = Math.max(10, Math.min(99, k.coins)); localStorage.setItem('bizzing.wallet', JSON.stringify(w)); window.BZF.R.render(); });
+  /* §3 §4 §6 · Bee's chrome and Today, measured (shell-check.mjs, re-measured from Bee's
+     five-tab layout on 26 Dec 2026): the rail or the bottom bar, the tab page's head, the
+     honey card's column and order, the one honey button, and the frame's one close */
   await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }); await page.waitForTimeout(300);
   const shellFails = await checkShell(page, { phone: isMobile });
-  ok(`${label}: checkShell — the chrome and Home match Bee's`, shellFails.length === 0, JSON.stringify(shellFails));
+  ok(`${label}: checkShell — the chrome and Today match Bee's five-tab layout`, shellFails.length === 0, JSON.stringify(shellFails));
   await page.setViewportSize(vp); await page.waitForTimeout(200);
-  const tabs = await page.evaluate((m) => [...document.querySelectorAll(m ? '[data-bz=tabbar] a' : '[data-bz=tabs] [data-bz=tab]')].filter((t) => t.offsetParent).map((t) => t.textContent.trim()), isMobile);
-  /* five tabs: Money lives inside the Town (owner, 3 Oct 2026) */
-  ok(`${label}: five tabs — Home · Town · Atlas · Play · My Feed (last) — and no More`, tabs.join(',') === 'Home,Town,Atlas,Play,My Feed', tabs.join(','));
+  const tabs = await page.evaluate((m) => [...document.querySelectorAll(m ? '.n5-bar .n5-tab' : '.n5-rail .n5-tab')].filter((t) => t.offsetParent).map((t) => t.textContent.trim()), isMobile);
+  /* exactly Bee's five (owner, 26 Dec 2026); My Feed, the Town and Play live on Explore */
+  ok(`${label}: five tabs — Today · Learn · Review · Explore · Me — and no More`, tabs.join(',') === 'Today,Learn,Review,Explore,Me', tabs.join(','));
   /* §5 Settings: Me · Sound & music · Look · Comfort · Grown-ups */
   await page.evaluate(() => window.BZF.fire('settings')); await page.waitForTimeout(250);
   const secs = await page.evaluate(() => [...document.querySelectorAll('.ovbox .scard h3')].map((h) => h.textContent.trim()));
@@ -392,15 +407,15 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
   ok(`${label}: Settings has effects, music and one volume slider`, await page.evaluate(() => !!document.querySelector('[data-act="sound"][role=switch]') && !!document.querySelector('[data-act="musicOn"][role=switch]') && document.querySelectorAll('input[type=range][data-field="vol"]').length === 1));
   await shot('5-settings');
   await page.evaluate(() => window.BZF.fire('closeOv'));
-  /* §11 mute in one tap from ☰ */
-  await page.click('[data-bz=menu]'); await page.waitForTimeout(200);
-  await page.click('[data-bz=drawer] [data-bz-act="sound"]'); await page.waitForTimeout(150);
-  const muted = await page.evaluate(() => ({ sfx: window.BZF.R.s.settings.sound, music: window.BZF.audio.state().music }));
-  ok(`${label}: one tap in ☰ mutes effects and music`, muted.sfx === false && muted.music === false, JSON.stringify(muted));
-  await page.evaluate(() => window.BZF.fire('muteAll')); await page.keyboard.press('Escape');
+  /* §11 mute in one tap — from Me now (the ☰ that held it is gone) */
+  await go('#/me');
+  await page.click('[data-n5=mute]'); await page.waitForTimeout(150);
+  const muted = await page.evaluate(() => ({ sfx: window.BZF.R.s.settings.sound, music: window.BZF.audio.state().music, says: document.querySelector('[data-n5=mute]').getAttribute('aria-pressed') }));
+  ok(`${label}: one tap on Me mutes effects and music`, muted.sfx === false && muted.music === false && muted.says === 'true', JSON.stringify(muted));
+  await page.evaluate(() => window.BZF.fire('muteAll'));
 
   /* §9 zero emoji in controls; §16 no [object Object] or {placeholder} — on every main screen */
-  const ROUTES = ['#/home', '#/town', '#/learn', '#/money', '#/play', '#/shop', '#/collection', '#/medals', '#/me', '#/mistakes', '#/words'];
+  const ROUTES = ['#/today', '#/review', '#/explore', '#/progress', '#/town', '#/learn', '#/money', '#/play', '#/shop', '#/collection', '#/medals', '#/me', '#/mistakes', '#/words'];
   const emo = [], junk = [], over = [];
   for (const r of ROUTES) {
     await go(r);
@@ -422,10 +437,10 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
   ok(`${label}: no [object Object], {placeholder}, undefined or NaN on any screen`, !junk.length, junk.slice(0, 3).join(' | '));
   ok(`${label}: no screen runs wider than the device`, !over.length, over.join(' | '));
 
-  /* P3 · 44px targets on the chrome and Home */
+  /* P3 · 44px targets on the chrome and Today (every tab is walked in test/layout.mjs) */
   await go('#/home');
-  const small = await page.evaluate(() => [...document.querySelectorAll('[data-bz=tabbar] a, [data-bz=home] .bz-btn, .t3card button, .wchip')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).map((b) => (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 16) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)));
-  ok(`${label}: every Home and tab-bar target is at least 44px (the top bar is Bee's, measured)`, !small.length, small.slice(0, 4).join(' | '));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.n5-tab, .n5-go, .n5-btn, .n5-row, .n5-seek, .n5-tile, .n5-line, .n5-ring, .t3card button, .wchip')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).map((b) => (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 16) + ' ' + Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height)));
+  ok(`${label}: every Today and tab target is at least 44px`, !small.length, small.slice(0, 4).join(' | '));
 
   /* §8 the 96, through the engine */
   ok(`${label}: validate(avatars) returns []`, (await page.evaluate(() => window.BZF.validateAvatars())).length === 0);
@@ -583,10 +598,10 @@ async function familyChecks(page, label, vp, isMobile, scheme, errors, shot) {
 
   /* B10 · reload mid-journey: Continue points at the exact stop */
   await go('#/home');
-  const before = (await page.textContent('[data-bz=next] h3')).trim();
-  await page.click('[data-bz=continue]'); await page.waitForTimeout(250);
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
-  const after = (await page.textContent('[data-bz=next] h3')).trim();
+  const before = (await page.textContent('[data-n5=next] .n5-big')).trim();
+  await page.click('[data-n5=go]'); await page.waitForTimeout(250);
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
+  const after = (await page.textContent('[data-n5=next] .n5-big')).trim();
   ok(`${label}: a lesson opened and left, then a reload — Continue points at the same stop`, before === after, `${before} / ${after}`);
   /* Q1 · the PIN is asked again after a reload */
   await go('#/parents');
@@ -600,15 +615,16 @@ async function feedChecks(page, label, vp, isMobile, errors, shot, noOverflow) {
   const go = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(450); };
   const fetchedGroups = [];
   const seeGroup = (r) => { const m = /\/assets\/g(\d)-[^/]*\.js$/.exec(r.url()); if (m) fetchedGroups.push(+m[1]); };
-  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-bz=next]');
-  await go('#/feed'); await page.waitForSelector('.bzf-card');
+  await page.goto(URL0 + '#/home'); await page.waitForSelector('[data-n5=next]');
+  await go('#/explore'); await go('#/feed'); await page.waitForSelector('.bzf-card');   /* walked in from Explore, where its door is */
   await shot('6-feed');
   const v = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('.bzf-list > .bzf-card')];
     return { h1: document.querySelectorAll('main h1').length, head: !!document.querySelector('main [data-bz=phead]'), n: cards.length - 1,
       endLast: cards.length && cards.at(-1).matches('[data-bz=feed-end]'), whys: [...document.querySelectorAll('.bzf-why')].every((w) => w.textContent.trim().length > 3),
-      audio: document.querySelectorAll('audio[autoplay], video[autoplay]').length, more: /load more|see more|\blikes\b|streak/i.test(document.querySelector('main').innerText),
-      tab: (document.querySelector('[data-bz=tabs] [aria-current=page], [data-bz=tabbar] [aria-current=page]') || {}).textContent };
+      audio: document.querySelectorAll('audio[autoplay], video[autoplay]').length, /* a like COUNT, not the verb: "Pip likes both" is a story card, "12 likes" is a social counter (the bare word fired on the doubled corpus's own sentences) */
+      more: /load more|see more|\b\d[\d,.]*k?\s+likes?\b|\blikes?\s*[:·]\s*\d|\bstreak/i.test(document.querySelector('main').innerText),
+      tab: (document.querySelector('.n5-focus .n5-x') || { getAttribute: () => '' }).getAttribute('aria-label') };
   });
   ok(`${label}: #/feed opens on the page head, about twenty cards that each say why, then the finished card`, v.h1 === 1 && v.head && v.n >= 10 && v.n <= 20 && v.endLast && v.whys, JSON.stringify(v));
   ok(`${label}: #/feed has no likes, counts, streaks, autoplay or "load more"`, !v.audio && !v.more);
@@ -624,7 +640,8 @@ async function feedChecks(page, label, vp, isMobile, errors, shot, noOverflow) {
   lz.fetched = [...new Set(fetchedGroups)].sort().join();
   await p2.close();
   ok(`${label}: #/feed loads only the card groups its session shows`, lz.want === lz.have && lz.fetched === lz.want && lz.want.split(',').length < 9, JSON.stringify(lz));
-  ok(`${label}: My Feed's tab is lit on #/feed`, /My Feed/.test(v.tab || ''), v.tab);
+  /* My Feed is a door on Explore now: it opens in the frame, and its close goes back there */
+  ok(`${label}: #/feed opens in the frame, its close back to Explore`, /back to Explore$/.test(v.tab || ''), v.tab);
   await noOverflow('My Feed');
   /* questions: wrong holds with "Not this time" and Continue; right pays one family coin, once */
   const coins = () => page.evaluate(() => { const w = JSON.parse(localStorage.getItem('bizzing.wallet') || '{"kids":{}}'); return (w.kids.asha || { coins: 0 }).coins; });
@@ -674,13 +691,15 @@ async function feedChecks(page, label, vp, isMobile, errors, shot, noOverflow) {
   await go('#/parents');
   if (await page.locator('[data-field="pin"]').count()) { await page.fill('[data-field="pin"]', '2468'); await page.click('[data-act="gateGo"]'); await page.waitForTimeout(300); }
   await page.click('[data-act="feedToggle"]'); await page.waitForTimeout(250);
-  const off = await page.evaluate(() => ({ tab: [...document.querySelectorAll('[data-bz=tabs] a, [data-bz=tabbar] a')].some((a) => /feed/.test(a.getAttribute('href') || '')),
-    row: [...document.querySelectorAll('[data-bz=drawer] a')].some((a) => /#\/feed/.test(a.getAttribute('href') || '')) }));
+  await go('#/explore');
+  const off = await page.evaluate(() => ({ door: !!document.querySelector('[data-door="feed"]'), search: window.BZF.search('my feed').some((r) => /#\/feed/.test(r.arg || '')) }));
   await go('#/feed');
   const offScreen = await page.evaluate(() => ({ cards: document.querySelectorAll('.bzf-card').length, says: /switched off/.test(document.querySelector('main').innerText) }));
-  ok(`${label}: the grown-ups' switch removes the tab, the ☰ row and the cards`, !off.tab && !off.row && !offScreen.cards && offScreen.says, JSON.stringify({ ...off, ...offScreen }));
+  ok(`${label}: the grown-ups' switch removes Explore's door and the cards`, !off.door && !offScreen.cards && offScreen.says, JSON.stringify({ ...off, ...offScreen }));
   await go('#/parents'); await page.click('[data-act="feedToggle"]'); await page.waitForTimeout(200);
-  ok(`${label}: …and puts them back`, await page.evaluate(() => [...document.querySelectorAll('[data-bz=tabs] a, [data-bz=tabbar] a')].some((a) => /#\/feed/.test(a.getAttribute('href') || ''))));
+  await go('#/explore');
+  ok(`${label}: …and puts it back`, await page.evaluate(() => !!document.querySelector('[data-door="feed"]')));
+  await go('#/parents');
   await page.click('[data-act="lock"]').catch(() => {}); await page.waitForTimeout(150);
 }
 
@@ -689,9 +708,9 @@ async function demo() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(URL0 + '?demo'); await page.waitForSelector('[data-bz=next]'); await page.waitForTimeout(600);
+  await page.goto(URL0 + '?demo'); await page.waitForSelector('[data-n5=next]'); await page.waitForTimeout(600);
   ok('demo: the sample is labelled as a sample', /Sample/.test(await page.textContent('.demobar').catch(() => '')));
-  ok('demo: it opens on weeks of progress', /Stop (\d+) of/.test(await page.textContent('[data-bz=next]')) && +(await page.textContent('[data-bz=next]')).match(/Stop (\d+)/)[1] > 5);
+  ok('demo: it opens on weeks of progress', /Stop (\d+) of/.test(await page.textContent('[data-n5=next]')) && +(await page.textContent('[data-n5=next]')).match(/Stop (\d+)/)[1] > 5);
   await page.evaluate(() => { location.hash = '#/money/jars'; }); await page.waitForTimeout(400);
   /* §6a · the sample's feed: cards, a question answered, and still nothing written */
   await page.evaluate(() => { location.hash = '#/feed'; }); await page.waitForSelector('.bzf-card');
@@ -903,12 +922,16 @@ async function demo() {
       wallet: (document.querySelector('.mwallet .mt-big') || {}).textContent };
   });
   ok('Town: seven places and four jars drawn to their real share', town.places === 7 && town.jars === 4 && town.follows, JSON.stringify(town));
+  /* the Town is Explore's (26 Dec 2026): walked in from Explore, a building keeps the Town's own way back
+     and the frame's one close says where it goes — Explore, the tab it came from */
+  await page.evaluate(() => { location.hash = '#/explore'; }); await page.waitForSelector('[data-door="town"]');
+  await page.evaluate(() => document.querySelector('[data-door="town"]').click()); await page.waitForSelector('.ptile[data-arg="wallet"]');
   await page.evaluate(() => document.querySelector('.ptile[data-arg="wallet"]').click()); await page.waitForTimeout(300);
-  const inside = await page.evaluate(() => ({ hash: location.hash, lit: (document.querySelector('.bz-tabbar [aria-current="page"], .bz-tabs [aria-current="page"]') || {}).textContent, back: !!document.querySelector('.mnav .mback[href="#/town"]') }));
-  ok('Town: a place opens its building, the Town tab stays lit, and there is a way back', /#\/money\/wallet/.test(inside.hash) && /Town/.test(inside.lit || '') && inside.back, JSON.stringify(inside));
+  const inside = await page.evaluate(() => ({ hash: location.hash, x: (document.querySelector('.n5-focus .n5-x') || { getAttribute: () => '' }).getAttribute('aria-label'), tabs: !!document.querySelector('.n5-bar, .n5-rail'), back: !!document.querySelector('.mnav .mback[href="#/town"]') }));
+  ok('Town: a place opens its building full screen, its close goes back to Explore, and the Town is a tap back', /#\/money\/wallet/.test(inside.hash) && /back to Explore$/.test(inside.x) && !inside.tabs && inside.back, JSON.stringify(inside));
   /* A3 · Continue's "still know this?" opens the question (it used to land on the map) */
   await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('[data-bz=continue]').click()); await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('[data-n5=go]').click()); await page.waitForTimeout(500);
   const opened = await page.evaluate(() => ({ open: window.BZF.R.s.kids[0].learn.openCard, q: !!document.querySelector('main [data-act="answer"], main #numAns'), atlas: /Money Atlas/.test((document.querySelector('main h1') || {}).textContent || '') }));
   ok('Continue: a due revision opens its question, not the map', opened.q && !opened.atlas, JSON.stringify(opened));
   const fin = await page.evaluate(async () => {
@@ -920,7 +943,7 @@ async function demo() {
   });
   ok('a revision answered is evidence in the record, not a stop on the road, and goes home', fin.evidence && fin.stops && fin.home && fin.done, JSON.stringify(fin));
   /* cold: a generated question opened before its words have loaded fills in when they arrive */
-  await page.goto(URL0 + '?demo'); await page.waitForSelector('[data-bz=next]');
+  await page.goto(URL0 + '?demo'); await page.waitForSelector('[data-n5=next]');
   const cold = await page.evaluate(async () => { const { R } = window.BZF, c = R.s.kids[0]; window.BZF.fire('nav', 'learn'); c.learn.openCard = 'EARN-2~5'; window.BZF.fire('closeOv');
     const first = !!document.querySelector('#numAns'); await new Promise((r) => setTimeout(r, 900)); return { first, later: !!document.querySelector('#numAns') }; });
   ok('a fresh question opened cold is written in a moment, not left blank', cold.later, JSON.stringify(cold));
@@ -937,32 +960,37 @@ async function demo() {
   }
   ok('a typed answer in the child\'s own numbers settles on Enter and on a tap', typed.every(Boolean), JSON.stringify(typed));
   /* List B/C (owner, 3 Oct 2026): the sample has coins; Home counts a met quest and takes it */
-  ok('demo: the sample shows the coins it earned', +(await page.textContent('.bz-coins span')) > 0, await page.textContent('.bz-coins span'));
+  await page.evaluate(() => { location.hash = '#/me'; }); await page.waitForSelector('[data-n5=coins]');
+  ok('demo: the sample shows the coins it earned (on Me)', +(await page.textContent('[data-n5=coins] b')) > 0, await page.textContent('[data-n5=coins] b'));
   await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(300);
   /* Home's ring card is the daily goal now (owner, 10 Oct 2026: Bee's metrics and coach);
      today's three live on the Town tab, where Home's street card sends the child — and the
      street card says when a met quest is waiting to be taken */
+  /* Today's three are on Today itself (26 Dec 2026), Take and all, and still on the Town */
   const ring = await page.evaluate(async () => {
     const { R, sim } = window.BZF, c = R.s.kids[R.s.active || 0], q = sim.questList(c)[0];
     c.quests.prog[q.id] = 999; window.BZF.fire('nav', 'home');
-    const say = (document.querySelector('[data-bz=second]') || {}).textContent || '';
-    window.BZF.fire('nav', 'town');
-    const card = [...document.querySelectorAll('.t3card')], take = document.querySelector('.t3card [data-act="claim"]');
+    const card = [...document.querySelectorAll('.n5-three .t3card')], take = document.querySelector('.n5-three .t3card [data-act="claim"]');
     if (take) take.click();
-    return { say: /ready to take/.test(say), cards: card.length, take: !!take, claimed: !!c.quests.claimed[q.id], done: document.querySelectorAll('.t3card.done').length };
+    const done = document.querySelectorAll('.n5-three .t3card.done').length;
+    window.BZF.fire('nav', 'town');
+    return { cards: card.length, take: !!take, claimed: !!c.quests.claimed[q.id], done, town: document.querySelectorAll('.t3card').length };
   });
-  ok('Today’s three: Home’s street card says a met quest is ready, and the Town’s three take it', ring.say && ring.cards === 3 && ring.take && ring.claimed && ring.done >= 1, JSON.stringify(ring));
+  ok('Today’s three: a met quest is taken on Today, and the Town shows the same three', ring.cards === 3 && ring.take && ring.claimed && ring.done >= 1 && ring.town === 3, JSON.stringify(ring));
   await page.evaluate(() => { window.scrollTo(0, 400); location.hash = '#/town'; }); await page.waitForTimeout(250);
   await page.evaluate(() => { window.scrollTo(0, 400); location.hash = '#/home'; }); await page.waitForTimeout(350);
   ok('Home: a tab opens its screen at the top', await page.evaluate(() => window.scrollY) === 0, String(await page.evaluate(() => window.scrollY)));
-  const plates = await page.evaluate(() => [...document.querySelectorAll('.bz-journey .bz-plate')].map((x) => x.style.backgroundImage));
-  ok('Home: the two journey cards carry two different pictures', plates.length === 2 && plates[0] !== plates[1], plates.join(' | ').slice(0, 120));
+  /* (the two journey cards are one honey card now) its painting is its place's, and never the day one at night */
+  const plates = await page.evaluate(() => { const i = document.querySelector('[data-n5=next] .n5-art'); return { src: i && i.getAttribute('src'), loaded: !!i && i.complete && i.naturalWidth > 0 }; });
+  ok('Today: the next step wears its place’s painting, by day in the light', !!plates.src && !/night/.test(plates.src) && plates.loaded, JSON.stringify(plates));
   await page.evaluate(() => { window.BZF.R.s.settings.tester = true; window.BZF.fire('nav', 'home'); }); await page.waitForTimeout(200);
-  ok('tester mode says so in the bar', await page.locator('.bz-bar .bz-tester').count() === 1);
+  const tst = [await page.locator('.n5-head .n5-tester').count()];
+  await page.evaluate(() => { location.hash = '#/town'; }); await page.waitForTimeout(300); tst.push(await page.locator('.n5-fbar .n5-tester').count());
+  ok('tester mode says so on every screen — a tab’s head and the frame’s bar', tst.join() === '1,1', tst.join());
   await page.evaluate(() => { window.BZF.R.s.settings.tester = false; window.BZF.fire('nav', 'home'); });
-  await page.goto(URL0 + '?demo&from=hive'); await page.waitForSelector('[data-bz=next]');
-  const back = await page.evaluate(() => { const a = document.querySelector('.bz-bar [data-bz=hiveback]'); return a ? a.getAttribute('href') : ''; });
-  ok('from the Hive: the bar offers the way back to my day', /Bizzing_Schedule/.test(back), back);
+  await page.goto(URL0 + '?demo&from=hive'); await page.waitForSelector('[data-n5=next]');
+  const back = await page.evaluate(() => { const a = document.querySelector('[data-n5=hiveback]'); return a ? a.getAttribute('href') : ''; });
+  ok('from the Hive: Today offers the way back to my day', /Bizzing_Schedule/.test(back), back);
   /* A4 · the plan is a preview only tester mode honours; a stray device flag opens nothing */
   const planGate = await page.evaluate(() => { const { R } = window.BZF; R.shopTab = 'worlds'; window.BZF.fire('nav', 'shop');
     const t = document.body.innerText; return { says: t.includes('Ask a grown-up'), price: /\$99|2,999/.test(t) }; });
@@ -977,10 +1005,10 @@ async function demo() {
   await dp.click('[data-act="obStart"]'); await dp.waitForSelector('#nm');
   await dp.fill('#nm', 'Mira'); await dp.click('[data-act="obNext"]'); await dp.locator('[data-act="obBand"]').last().click();
   await dp.waitForFunction(() => /^#\/atlas\//.test(location.hash)); await dp.evaluate(() => { location.hash = '#/home'; });
-  await dp.waitForSelector('[data-bz=next]'); await dp.waitForTimeout(3800);
+  await dp.waitForSelector('[data-n5=next]'); await dp.waitForTimeout(3800);
   await dp.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); }); await dp.waitForTimeout(300);
   const darkFails = await checkShell(dp, { phone: false });
-  ok('desktop-dark: checkShell — the chrome and Home match Bee\'s', darkFails.length === 0, JSON.stringify(darkFails));
+  ok('desktop-dark: checkShell — the chrome and Today match Bee\'s five-tab layout', darkFails.length === 0, JSON.stringify(darkFails));
   await dctx.close();
   /* a first visit never reloads itself when the service worker takes over (it used to, a
      moment after opening — under a child mid-tap) */
@@ -988,7 +1016,7 @@ async function demo() {
     const fctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fp = await fctx.newPage(); let navs = 0;
     fp.on('load', () => { navs++; });   /* full page loads, not hash changes */
-    await fp.goto(URL0 + '?demo'); await fp.waitForSelector('[data-bz=next]');
+    await fp.goto(URL0 + '?demo'); await fp.waitForSelector('[data-n5=next]');
     await fp.waitForTimeout(4000);
     ok('a first visit does not reload itself when the offline worker takes over', navs === 1, navs + ' page loads');
     await fctx.close();
@@ -999,7 +1027,7 @@ async function demo() {
   const sctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await sctx.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 250); });
   const sp = await sctx.newPage();
-  await sp.goto(URL0 + '?demo'); await sp.waitForSelector('[data-bz=next]');
+  await sp.goto(URL0 + '?demo'); await sp.waitForSelector('[data-n5=next]');
   await sp.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = true; B.setTester(true); B.fire('closeOv'); B.fire('game', 'cr'); B.fire('gbegin', 'cr'); });
   await sp.waitForTimeout(2400 + 600);   /* the 3-2-1-GO, plus a frame or two */
   const t0 = await sp.evaluate(() => +(document.getElementById('crTime') || {}).textContent);
@@ -1010,7 +1038,7 @@ async function demo() {
   /* D10 · under reduced motion the world is one still frame: nothing runs */
   const rctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const rp = await rctx.newPage();
-  await rp.goto(URL0 + '?demo'); await rp.waitForSelector('[data-bz=next]'); await rp.waitForTimeout(500);
+  await rp.goto(URL0 + '?demo'); await rp.waitForSelector('[data-n5=next]'); await rp.waitForTimeout(500);
   const still = await rp.evaluate(() => ({ running: window.BZF.ambient.state().running, layers: window.BZF.ambient.state().layers, anim: getComputedStyle(document.querySelector('.fz-idle')).animationName }));
   ok('reduced motion: the world stands still (three layers drawn, nothing running)', !still.running && still.layers >= 3 && still.anim === 'none', JSON.stringify(still));
   await rctx.close();
@@ -1041,7 +1069,7 @@ const MSWATCH = () => {
   requestAnimationFrame(f);
 };
 const openBoard = async (p) => {
-  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-bz=next]');
+  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-n5=next]');
   await p.evaluate(FXWATCH);
   await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = true; B.setTester(true); B.fire('closeOv'); B.fire('game', 'mn'); B.fire('gbegin', 'mn'); });
   await p.waitForSelector('#msBoard [data-sq]');
@@ -1096,7 +1124,7 @@ async function kitChecks() {
   /* the drill games share it: Smart Choices, right by its own key */
   /* settle on Play first: a hash change that lands after a game starts quits it */
   await kp.evaluate(() => { window.BZF.fire('closeCard'); location.hash = '#/play'; });
-  await kp.waitForSelector('.cover[data-arg="sc"]');
+  await kp.waitForSelector('[data-door="game:sc"]');
   await kp.evaluate(() => { window.__fx = 0; const B = window.BZF; B.fire('game', 'sc'); B.fire('gbegin', 'sc'); });
   await kp.waitForSelector('.gplay [data-act="scMode"]');
   await kp.keyboard.press('1'); await kp.waitForSelector('.gplay [data-act="scSide"]');
@@ -1157,7 +1185,7 @@ async function a6Checks(label, vp, isMobile) {
   await page.click('[data-act="obStart"]'); await page.fill('#nm', 'Asha');
   await page.click('[data-act="obNext"]'); await page.locator('[data-act="obBand"]').last().click();
   await page.waitForFunction(() => /^#\/atlas\//.test(location.hash)); await page.evaluate(() => { location.hash = '#/home'; });   /* A3: setup opens the first stop */
-  await page.waitForSelector('[data-bz=next]'); await page.waitForTimeout(3600);
+  await page.waitForSelector('[data-n5=next]'); await page.waitForTimeout(3600);
   await page.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); }); await page.waitForTimeout(200);
 
   /* Home on day one offers both, as links — Continue stays the only filled button */
@@ -1255,11 +1283,11 @@ async function a6Checks(label, vp, isMobile) {
 async function deckChecks() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-bz=greet] .bz-avbtn');
+  await p.goto(URL0 + '?demo#/me'); await p.waitForSelector('.n5-av');
   await p.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); });
-  const face = await p.evaluate(() => ({ greet: document.querySelector('[data-bz=greet] .bz-avbtn img').getAttribute('src'), worn: window.BZF.R.s.kids[window.BZF.R.s.active].avatar }));
-  ok('deck: the hello card shows the child’s own face, as a button', face.greet.includes('/' + face.worn + '.webp'), JSON.stringify(face));
-  await p.tap('[data-bz=greet] .bz-avbtn'); await p.waitForSelector('.avdeck .avc');
+  const face = await p.evaluate(() => ({ greet: document.querySelector('.n5-av img').getAttribute('src'), worn: window.BZF.R.s.kids[window.BZF.R.s.active].avatar }));
+  ok('deck: Me shows the child’s own face, as a button', face.greet.includes('/' + face.worn + '.webp'), JSON.stringify(face));
+  await p.tap('.n5-av'); await p.waitForSelector('.avdeck .avc');
   const read = () => p.evaluate(() => { const c = document.querySelector('.avdeck .avc'); return { name: c.querySelector('.avc-name').textContent, ovr: +c.querySelector('.avc-ovr b').textContent, rank: c.querySelector('.avc-rank').textContent.trim(), fact: (c.querySelector('.avc-fact') || {}).textContent || '', count: document.querySelector('.avd-count').textContent, worn: !!document.querySelector('.avd-worn') }; });
   const first = await read();
   ok('deck: it opens on the face being worn, with its overall, its rank of 96 and a line of history', first.worn && first.ovr >= 28 && /^#\d+ of 96$/.test(first.rank.replace(/\s+/g, ' ')) && /history of money/i.test(first.fact) && /of \d+ yours/.test(first.count), JSON.stringify(first));
@@ -1274,8 +1302,8 @@ async function deckChecks() {
   await p.tap('.avdeck [data-act="avdWear"]'); await p.waitForTimeout(150);
   const wore = await p.evaluate(() => ({ worn: window.BZF.R.s.kids[window.BZF.R.s.active].avatar, badge: !!document.querySelector('.avd-worn') }));
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
-  const after = await p.evaluate(() => ({ open: !!document.querySelector('.avdeck'), greet: document.querySelector('[data-bz=greet] .bz-avbtn img').getAttribute('src') }));
-  ok('deck: "Wear this one" wears it, Escape closes, and the hello card shows the new face', wore.badge && wore.worn !== face.worn && !after.open && after.greet.includes('/' + wore.worn + '.webp'), JSON.stringify({ wore, after }));
+  const after = await p.evaluate(() => ({ open: !!document.querySelector('.avdeck'), greet: document.querySelector('.n5-av img').getAttribute('src') }));
+  ok('deck: "Wear this one" wears it, Escape closes, and Me shows the new face', wore.badge && wore.worn !== face.worn && !after.open && after.greet.includes('/' + wore.worn + '.webp'), JSON.stringify({ wore, after }));
   ok('deck: nothing threw', !errors.length, errors.slice(0, 2).join(' | '));
   await ctx.close();
 }
@@ -1293,7 +1321,7 @@ async function stallChecks(label, vp, isMobile, scheme) {
   if (SH) mkdirSync(SH, { recursive: true });
   const shot = (n) => SH && p.screenshot({ path: `${SH}/stall-${n}-${vp.width}-${scheme}.png`, fullPage: n === 'plan' });
   const wide = () => p.evaluate((W) => document.scrollingElement.scrollWidth <= W + 1, vp.width);
-  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-bz=next]');
+  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-n5=next]');
   await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = true; B.setTester(true); B.fire('closeOv'); B.fire('game', 'so'); B.fire('gbegin', 'so'); });
   await p.waitForSelector('.gplay [data-act="soGoal"]');
   await p.keyboard.press('1');
@@ -1346,7 +1374,7 @@ async function gameChecks() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message + (process.env.STACK ? ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ') : '')));
-  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-bz=next]');
+  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-n5=next]');
   await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = true; B.setTester(true); B.fire('closeOv'); });
   const SLOW = () => {
     window.__frames = [];
@@ -1435,12 +1463,12 @@ async function gameChecks() {
   ok('Main Street\'s tokens are faces — the child\'s avatar, Mags and Bo — loaded and drawn', faces.length === 3 && faces.every(Boolean), JSON.stringify(faces));
   await p.evaluate(() => window.BZF.fire('gquit')); await p.evaluate(() => window.BZF.fire('closeOv'));
   /* the Market Game is open from day one, on the ☰ drawer link and its route (it once opened at level 13) */
-  await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = false; B.setTester(false); B.R.s.kids[B.R.s.active].learn.level = 4; B.fire('drawer'); });
-  await p.waitForSelector('.drawer');
-  const dr = await p.evaluate(() => { const b = document.querySelector('.drawer [data-arg="market40"]'); return b ? { locked: b.classList.contains('locked') || /Opens at level/.test(b.textContent) || !!b.querySelector('svg.lock, [data-ico="lock"]') } : null; });
+  await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = false; B.setTester(false); B.R.s.kids[B.R.s.active].learn.level = 4; B.fire('closeOv'); location.hash = '#/explore'; });
+  await p.waitForSelector('[data-door="game:m40"]');
+  const dr = await p.evaluate(() => { const b = document.querySelector('[data-door="game:m40"]'); return b ? { locked: b.classList.contains('locked') || /Opens at level/.test(b.textContent) || !!b.querySelector('svg.lock, [data-ico="lock"]') } : null; });
   await p.evaluate(() => { const B = window.BZF; B.fire('closeOv'); location.hash = '#/market40'; }); await p.waitForTimeout(400);
   const route = await p.evaluate(() => ({ game: !!document.querySelector('[data-act="mgAct"], [data-act="mgPlay"], .m40hall') }));
-  ok('at level 4 the ☰ drawer offers the Market Game unlocked, and #/market40 opens the game — every game is open from day one (owner, 9 Oct 2026)', dr && !dr.locked && route.game, JSON.stringify({ dr, route }));
+  ok('at level 4 Explore offers the Market Game unlocked, and #/market40 opens the game — every game is open from day one (owner, 9 Oct 2026)', dr && !dr.locked && route.game, JSON.stringify({ dr, route }));
   ok('games: nothing threw', !errors.length, errors.slice(0, 2).join(' | '));
   await ctx.close();
 }
@@ -1457,12 +1485,12 @@ async function sbChecks(label, scheme) {
   const st = () => p.evaluate(() => { const s = window.BZF.R.game && window.BZF.R.game.st; return s && { step: s.step, gi: s.gi, ai: s.ai, week: s.week, done: s.done, held: !!s.held, typed: s.typed,
     want: s.round.goals[s.gi].asks[s.ai] && s.round.goals[s.gi].asks[s.ai].want, n: s.round.goals[s.gi].paths.length, H: s.round.goals[s.gi].weeks,
     answer: s.log[s.gi].cmp && s.log[s.gi].cmp.question.answer, ans: s.log[s.gi].ans, points: s.points }; });
-  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-bz=next]');
+  await p.goto(URL0 + '?demo'); await p.waitForSelector('[data-n5=next]');
   await p.evaluate(() => { const B = window.BZF; B.R.s.settings.tester = true; B.setTester(true); B.fire('closeOv'); location.hash = '#/play'; });
-  await p.waitForSelector('.cover[data-arg="sb"]');
-  const cover = await p.evaluate(() => { const el = document.querySelector('.cover[data-arg="sb"]'); return { act: el.dataset.act, art: /url\(/.test(getComputedStyle(el).getPropertyValue('--cover')) }; });
-  ok(`${label}: Save or Borrow? is on the Play tab, open, with its painting`, cover.act === 'game' && cover.art, JSON.stringify(cover));
-  await p.tap('.cover[data-arg="sb"]'); await p.waitForSelector('.gintro');
+  await p.waitForSelector('[data-door="game:sb"] img');
+  const cover = await p.evaluate(() => { const el = document.querySelector('[data-door="game:sb"]'); return { act: el.dataset.act, art: !!el.querySelector('img').getAttribute('src') }; });
+  ok(`${label}: Save or Borrow? is on Explore, open, with its painting`, cover.act === 'game' && cover.art, JSON.stringify(cover));
+  await p.tap('[data-door="game:sb"]'); await p.waitForSelector('.gintro');
   ok(`${label}: it opens on its title card with three levels and three goals`, await p.evaluate(() => document.querySelectorAll('.gintro li').length === 3 && document.querySelectorAll('.tierbtn').length === 3 && document.querySelectorAll('.gilevel .goals li').length === 3));
   await shot('0-intro');
   await p.tap('[data-act="gbegin"]'); await p.waitForSelector('.sbstage .sbpad');
@@ -1541,7 +1569,7 @@ async function shiftChecks(label, vp, isMobile, scheme) {
   await page.click('[data-act="obStart"]'); await page.fill('#nm', 'Asha');
   await page.click('[data-act="obNext"]'); await page.locator('[data-act="obBand"]').last().click();
   await page.waitForFunction(() => /^#\/atlas\//.test(location.hash)); await page.evaluate(() => { location.hash = '#/home'; });
-  await page.waitForSelector('[data-bz=next]'); await page.waitForTimeout(400);
+  await page.waitForSelector('[data-n5=next]'); await page.waitForTimeout(400);
   await page.evaluate(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); });
   const tap = async (sel) => { try { await page.tap(sel, { timeout: 5000 }); } catch (e) { throw new Error(`could not tap ${sel}: ${String(e.message).split("\n")[0]}`); } };
   const key = async (k) => { await page.keyboard.press(k); };
@@ -1617,18 +1645,19 @@ async function shiftChecks(label, vp, isMobile, scheme) {
 async function playTabChecks() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(URL0 + '?demo#/play'); await p.waitForSelector('.cover');
+  /* the Play tab's cards are Explore's game tiles (26 Dec 2026): #/play lands there */
+  await p.goto(URL0 + '?demo#/play'); await p.waitForSelector('[data-door^="game:"]');
   const t = await p.evaluate(() => {
-    const groups = [...document.querySelectorAll('.sect[data-group]')].map((x) => x.dataset.group);
-    const names = [...document.querySelectorAll('main .cover b')].map((b) => b.textContent.trim());
+    const groups = [...document.querySelectorAll('.n5-h3[data-group]')].map((x) => x.dataset.group);
+    const names = [...document.querySelectorAll('main [data-door^="game:"] .n5-tt b')].map((b) => b.textContent.trim());
     return { groups, names, wide: document.scrollingElement.scrollWidth <= innerWidth + 1 };
   });
   /* every game is open from the first day, before any chapter is finished (owner, 9 Oct 2026) */
   const fresh = await p.evaluate(() => { const B = window.BZF, k = B.R.s.kids[B.R.s.active]; B.setTester(false); B.R.s.settings.tester = false; k.learn.done = {}; k.learn.level = 1; B.R.render();
-    return { locked: document.querySelectorAll('main .cover.locked').length, open: [...document.querySelectorAll('main .cover')].filter((b) => ['game', 'nav'].includes(b.dataset.act)).length }; });
+    return { locked: document.querySelectorAll('main [data-door^="game:"].locked').length, open: [...document.querySelectorAll('main [data-door^="game:"]')].filter((b) => ['game', 'nav'].includes(b.dataset.act)).length }; });
   ok('a child on day one, with no chapter finished, can open all ten games — nothing says learn first', fresh.locked === 0 && fresh.open === 10, JSON.stringify(fresh));
   const want = ['Stall of My Own', 'The Market Game', 'Smart Choices', 'Month Planner', 'Compound Climb', 'Save or Borrow?', 'Change Rush', 'Market Storm', 'The Market Cup', 'Main Street'];
-  ok('T16: Play shows ten cards in three groups — Flagships · Train · Play — and no retired card',
+  ok('T16: Explore shows the ten games in three groups — Flagships · Train · Play — and no retired card',
     t.names.length === 10 && JSON.stringify(t.groups) === '["flagship","train","play"]' && want.every((n) => t.names.includes(n))
     && !t.names.some((n) => /Stall Rush|Needs vs Wants|Scam Spotter|Budget Blitz|Times Twelve|The Snowball/.test(n)) && t.wide, JSON.stringify(t));
   await p.goto(URL0 + '?demo#/play/sr'); await p.waitForTimeout(500);
@@ -1638,13 +1667,11 @@ async function playTabChecks() {
   await p.waitForSelector('.gplay [data-act="stRule"]');
   await p.keyboard.press('1'); await p.keyboard.press('1'); await p.keyboard.press('Enter');
   await p.waitForSelector('.gplay [data-act="stSell"]', { timeout: 8000 });
-  /* the game is the whole screen now: the tab bar is under the stage, so the limit is the screen's own bottom unless a tab bar shows above it */
-  const reach = await p.evaluate(() => { const b = document.querySelector('.gplay [data-act="stSell"]').getBoundingClientRect(), t = document.querySelector('[data-bz=tabbar]');
-    const shown = t && getComputedStyle(t).display !== 'none' && document.elementFromPoint(innerWidth / 2, innerHeight - 4) && t.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 4));
-    return { bottom: Math.round(b.bottom), limit: Math.round(shown ? t.getBoundingClientRect().top : innerHeight) }; });
-  ok('Market Storm on a phone: SELL is on screen, above the tab bar, the moment the storm starts', reach.bottom <= reach.limit, JSON.stringify(reach));
+  const reach = await p.evaluate(() => { const b = document.querySelector('.gplay [data-act="stSell"]').getBoundingClientRect(), t = document.querySelector('.n5-bar');
+    return { bottom: Math.round(b.bottom), limit: Math.round(t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : innerHeight) }; });
+  ok('Market Storm on a phone: SELL is on screen (a game fills the frame, no tab bar) the moment the storm starts', reach.bottom <= reach.limit && !(await p.evaluate(() => !!document.querySelector('.n5-bar'))), JSON.stringify(reach));
   await p.evaluate(() => window.BZF.fire('gquit'));
-  ok('Play tab: nothing threw', !errors.length, errors.slice(0, 2).join(' | '));
+  ok('Explore games: nothing threw', !errors.length, errors.slice(0, 2).join(' | '));
   await ctx.close();
 }
 
@@ -1666,7 +1693,7 @@ async function coachChecks(label, vp, isMobile, scheme) {
   await p.click('[data-act="obStart"]'); await p.fill('#nm', 'Asha'); await p.click('[data-act="obAvatar"][data-arg="mango"]'); await p.click('[data-act="obNext"]');
   await p.locator('[data-act="obBand"]').last().click();
   await p.waitForFunction(() => /^#\/atlas\//.test(location.hash));
-  await B(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-bz=ring] .dgoal');
+  await B(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-n5=ring]');
   await p.waitForTimeout(3600); await B(() => { const o = document.querySelector('.ov [data-act="closeOv"]'); if (o) o.click(); });
 
   /* the clock: hidden moves nothing; Home moves app time only; the Atlas moves both; a menu over the Atlas, or a game, moves no practice */
@@ -1680,7 +1707,7 @@ async function coachChecks(label, vp, isMobile, scheme) {
     delete document.visibilityState;
     const l0 = snap(); metricTick(); out.learn = snap().map((v, i) => v - l0[i]);
     window.BZF.fire('nav', 'mistakes'); const m0 = snap(); metricTick(); out.mistakes = snap().map((v, i) => v - m0[i]);
-    window.BZF.fire('nav', 'learn'); window.BZF.fire('drawer'); const d0 = snap(); metricTick(); out.menu = snap().map((v, i) => v - d0[i]); window.BZF.fire('closeOv');
+    window.BZF.fire('nav', 'learn'); window.BZF.fire('kids'); const d0 = snap(); metricTick(); out.menu = snap().map((v, i) => v - d0[i]); window.BZF.fire('closeOv');
     window.BZF.fire('nav', 'play'); const g0 = snap(); metricTick(); out.play = snap().map((v, i) => v - g0[i]);
     window.BZF.fire('nav', 'town'); const t0 = snap(); metricTick(); out.town = snap().map((v, i) => v - t0[i]);
     return out;
@@ -1693,13 +1720,13 @@ async function coachChecks(label, vp, isMobile, scheme) {
     const { R, metrics } = window.BZF, c = R.s.kids[R.s.active];
     c.dayLog[metrics.dayKey()] = { app: 600, prac: 300, right: 4, asked: 6 };
     window.BZF.fire('nav', 'home');
-    const card = document.querySelector('[data-bz=ring] .dgoal');
+    const card = document.querySelector('[data-n5=ring]');
     return { tracks: card ? card.querySelectorAll('svg.rings circle[stroke-opacity]').length : 0,
       p: [...(card ? card.querySelectorAll('.ring-v') : [])].map((x) => x.dataset.ring + ':' + x.dataset.p),
       lines: [...(card ? card.querySelectorAll('.dgoal-l') : [])].map((x) => x.dataset.m + ':' + x.querySelector('b').textContent.trim()),
-      go: /Coach speaks/.test(card ? card.textContent : ''), foot: !!document.querySelector('[data-bz=ring] .bz-ringfoot'), oldThree: !!document.querySelector('[data-bz=ring] [data-act="claim"]') };
+      go: /Coach speaks/.test(card ? card.textContent : ''), foot: !!document.querySelector('[data-n5=ring] .n5-ringfoot'), oldThree: !!document.querySelector('[data-n5=ring] [data-act="claim"]') };
   });
-  ok(`${label}: Home's card is the daily goal — three rings at their values, “App time 10m/30m · Practise time 5m/15m · Questions right 4/10”, Coach speaks, and the level foot`,
+  ok(`${label}: Today's card is the daily goal — three rings at their values, “App time 10m/30m · Practise time 5m/15m · Questions right 4/10”, Coach speaks, and the level foot`,
     home.tracks === 3 && home.p.join() === 'app:0.333,prac:0.333,right:0.400' && home.lines.join() === 'app:10m/30m,prac:5m/15m,right:4/10' && home.go && home.foot && !home.oldThree, JSON.stringify(home));
   const prim = await p.evaluate(PRIMARY);
   ok(`${label}: Continue is still the only filled button on Home`, prim.length === 1 && prim[0] === 'continue', JSON.stringify(prim));
@@ -1708,7 +1735,7 @@ async function coachChecks(label, vp, isMobile, scheme) {
   await shot('home');
 
   /* the card opens the Coach; a new child gets the empty read */
-  await p.click('[data-bz=ring] .dgoal');
+  await p.click('[data-n5=ring]');
   await p.waitForSelector('.coach', { timeout: 8000 });
   const empty = await B(() => ({ hash: location.hash, mode: document.querySelector('.coach').dataset.mode, empty: !!document.querySelector('.co-empty'),
     line: document.querySelector('.co-line').textContent, h1: document.querySelectorAll('main h1').length, tab: (document.querySelector('[aria-current="page"]') || {}).textContent || '' }));
@@ -1759,11 +1786,11 @@ async function coachChecks(label, vp, isMobile, scheme) {
   await B(() => window.BZF.fire('closeCard'));
 
   /* Settings changes a target, and the ring follows */
-  await B(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-bz=ring] .dgoal');
+  await B(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-n5=ring]');
   await B(() => window.BZF.fire('settings')); await p.waitForSelector('[data-goal="right"]');
   await p.click('[data-act="goalStep"][data-arg="right:1"]'); await p.waitForTimeout(150);
   const tgt = await B(() => { const v = document.querySelector('[data-goal="right"]').textContent; const secs = [...document.querySelectorAll('.ovbox .scard h3')].map((h) => h.textContent.trim()).join('|'); window.BZF.fire('closeOv');
-    const r = document.querySelector('[data-bz=ring] .ring-v[data-ring="right"]'); const l = document.querySelector('[data-bz=ring] .dgoal-l[data-m="right"] b');
+    const r = document.querySelector('[data-n5=ring] .ring-v[data-ring="right"]'); const l = document.querySelector('[data-n5=ring] .dgoal-l[data-m="right"] b');
     const n = window.BZF.metrics.today(window.BZF.R.s.kids[window.BZF.R.s.active]).right;
     return { v, secs, n, p: r && r.dataset.p, line: l && l.textContent }; });
   /* five by now: the four seeded, and the practice question Beat it asked, answered right first time */
@@ -1781,20 +1808,20 @@ async function coachChecks(label, vp, isMobile, scheme) {
     window.BZF.fire('metricPick', 'right');
     return { ...a, right: st(), onR: document.querySelectorAll('#metrics .mbar.on').length, pressed: (document.querySelector('#metrics [aria-pressed="true"]') || {}).textContent };
   });
-  ok(`${label}: the Coach's rings open My page's thirty days — a bar a day, target, today, average and days on target as a count`,
-    /^#\/me/.test(ch.hash) && ch.bars === 30 && ch.on === 6 && ch.st.Target === '30m' && ch.st['Days on target'] === '6 of 30' && ch.right.Target === '11' && ch.right.Today === '5' && ch.right['Days on target'] === '8 of 30' && ch.onR === 8 && ch.pressed === 'Questions right', JSON.stringify(ch));
+  ok(`${label}: the Coach's rings open My progress's thirty days — a bar a day, target, today, average and days on target as a count`,
+    /^#\/progress/.test(ch.hash) && ch.bars === 30 && ch.on === 6 && ch.st.Target === '30m' && ch.st['Days on target'] === '6 of 30' && ch.right.Target === '11' && ch.right.Today === '5' && ch.right['Days on target'] === '8 of 30' && ch.onR === 8 && ch.pressed === 'Questions right', JSON.stringify(ch));
   const wide = await B(() => document.scrollingElement.scrollWidth > innerWidth + 1);
   ok(`${label}: the thirty-day chart fits the screen`, !wide);
   await p.evaluate(() => document.querySelector('#metrics').scrollIntoView({ block: 'center' }));
   if (SHOTS_COACH) await p.screenshot({ path: `${SHOTS_COACH}/coach-${label}-metrics.png` });
 
-  /* the Coach is in the ☰ drawer and in search */
+  /* the Coach is on Review (Bee's "Revise" holds its coach) and in search */
   const doors = await B(() => { const r = window.BZF.search('coach'); return { search: r.length && r[0].arg === '#/coach' }; });
-  await p.click('[data-bz=menu]').catch(() => {}); await p.waitForTimeout(300);
-  const dr = await B(() => !!document.querySelector('[data-bz-dr="app"][href="#/coach"]'));
-  const mi = await B(() => !!document.querySelector('[data-bz-dr="app"][href="#/mistakes"]'));
-  ok(`${label}: the Coach is in the ☰ drawer and the first search result for “coach”`, dr && doors.search, JSON.stringify({ dr, ...doors }));
-  ok(`${label}: Ones to try again keeps its place in the ☰ drawer beside the Coach (owner, 10 Oct 2026)`, mi);
+  await B(() => { location.hash = '#/review'; }); await p.waitForSelector('.n5-page[data-page="review"]');
+  const dr = await B(() => !!document.querySelector('.n5-page [data-door="coach"][href="#/coach"]'));
+  const mi = await B(() => !!document.querySelector('.n5-page [data-door="mistakes"][data-arg="mistakes"], .n5-page [data-n5="tryagain"] [data-arg="mistakes"]'));
+  ok(`${label}: the Coach is on Review and the first search result for “coach”`, dr && doors.search, JSON.stringify({ dr, ...doors }));
+  ok(`${label}: Ones to try again keeps its place on Review beside the Coach (owner, 10 Oct 2026)`, mi);
   ok(`${label}: the daily goal and the Coach threw nothing`, !errors.length, errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

@@ -24,10 +24,13 @@ console.log('\nFamily · one next step, no streaks\n' + '─'.repeat(56));
   const a = nextStep(c), b = nextStep(c);
   ok(a.title === b.title && a.act === b.act, 'nextStep is deterministic for the same child', a.title);
   ok(path(c).length === ALL_CARDS.length, 'the path is every stop in walking order', String(path(c).length));
-  const home = (strip(src('views.js')).match(/function continueCard\(c\) \{[\s\S]*?\n\}/) || [''])[0];
+  /* the five tabs (owner, 26 Dec 2026): Today's next card is Home's Continue, ported; Review's
+     "keep it yours" reads the same step */
+  const today = (strip(src('tabs.js')).match(/function nextCard\(c\) \{[\s\S]*?\n\}/) || [''])[0];
+  const review = (strip(src('tabs.js')).match(/export function viewReview\(\) \{[\s\S]*?\n\}/) || [''])[0];
   const learn = (strip(src('atlas.js')).match(/function upNext\(c\) \{[\s\S]*?\n\}/) || [''])[0];
-  ok(/nextStep\(c\)/.test(home) && /nextStep\(c\)/.test(learn), "Home's Continue and Learn's Up next both ask nextStep()");
-  ok(!/nextThing\(c\)/.test(strip(src('views.js')).replace(/function nextThing[\s\S]*?\n\}/, '')), 'nothing else on Home computes its own next thing');
+  ok(/nextStep\(c\)/.test(today) && /nextStep\(c\)/.test(learn) && /nextStep\(c\)/.test(review), "Today's next card, Learn's Up next and Review's keep-it-yours all ask nextStep()");
+  ok(!/nextThing\(c\)|ALL_CARDS\.find\(/.test(strip(src('tabs.js'))), 'nothing on the five tabs computes its own next thing');
   for (const id of ['c1a', 'c1b', 'c1c']) c.learn.done[id] = true;
   c.learn.beat = null;
   const n = nextStep(c);

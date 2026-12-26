@@ -73,7 +73,7 @@ const CONF = ['#F0B429', '#0E6B78', '#178A4C', '#C4453C', '#8A5BD6', '#2E7FA8'];
 export function confetti(n) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.getAttribute('data-motion') === 'reduced' || document.documentElement.hasAttribute('data-calm')) return;
   const wrap = document.createElement('div');
-  wrap.className = 'conf'; wrap.setAttribute('aria-hidden', 'true');
+  wrap.className = 'conf'; wrap.dataset.t = Date.now(); wrap.setAttribute('aria-hidden', 'true');
   let html = '';
   for (let i = 0; i < (n || 40); i++) {
     const dur = (2.4 + (i % 6) * 0.35).toFixed(2);
@@ -84,6 +84,7 @@ export function confetti(n) {
      so the fall stops above it (tabs.js; the old Continue sat below 46vh) */
   const go = document.querySelector('[data-n5=go]'), t = go && go.offsetParent ? go.getBoundingClientRect().top : 0;
   if (t > 0 && t < innerHeight * 0.46 + 20) wrap.style.setProperty('--fall', Math.max(0, Math.round(t - 64)) + 'px');
+  document.querySelectorAll('.conf').forEach((w) => w.remove());
   document.body.appendChild(wrap);
   setTimeout(() => wrap.remove(), 4200);
 }
