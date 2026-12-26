@@ -35,8 +35,8 @@ import * as sim from './sim.js';
 import { R } from './runtime.js';
 import { money, currency, dayIndex } from './fmt.js';
 import { say } from './art.js';
-import { fx, plate, backdrop, rr, shadow, crate, ease, still } from './gamefx.js';
-import { endCard as kitEnd, payPill, kbd } from './gamekit.js';
+import { fx, rr, shadow, crate, ease, still } from './gamefx.js';
+import { endCard as kitEnd, payPill, kbd, stageField } from './gamekit.js';
 import { JOB_GAME, TIER_IDS, TIER_NAME, JOB_TIER_SAYS, SHIFT_ITEMS, SHIFT_MS, SHIFT_PRACTISED, KIND_WORD,
   tierOf, setTier, jobPar, jobKnobs, jobGoals, earnGoals } from './jobtable.js';
 export { JOB_GAME };
@@ -103,7 +103,6 @@ function pill(ctx, text, x, y, { warn = false } = {}) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x - w / 2, y + 10.5);
   return w;
 }
-function night(ctx, a = 0.2) { if (!dark()) return; ctx.fillStyle = `rgba(16,22,48,${a})`; ctx.fillRect(0, 0, W, H); }
 function cobbles(ctx, y0, h) {
   ctx.fillStyle = '#9C8A6C'; ctx.fillRect(0, y0, W, h);
   const rowH = 10, cw = 22, tones = ['#BCAA88', '#B4A17E', '#C2B08E', '#B09D7A'];
@@ -591,7 +590,7 @@ function newSeed() { return ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff
 function shift(jobId, quit, opts = {}) {
   const cfg = JOB_GAME[jobId], kind = cfg.kind, T = TEMPLATES[kind];
   const job = JOBS.find((j) => j.id === jobId) || { name: 'Work', who: 'the town' };
-  const FX = fx(), img = plate((K() && K().world) || 0);
+  const FX = fx();
   const seed = opts.seed != null ? (opts.seed >>> 0) || 1 : newSeed();
   const st = { seed, items: [], i: 0, right: 0, answered: 0, results: [], left: SHIFT_MS,
     hold: null, flash: 0, anim: null, tray: [], entry: '', flagged: 0, overs: 0, late: 0, spotted: 0,
@@ -703,9 +702,8 @@ function shift(jobId, quit, opts = {}) {
   const paint = () => {
     ctx.clearRect(0, 0, W, H);
     const after = FX.begin(ctx);
-    backdrop(ctx, W, H, img, { veil: kind === 'route' ? 0.2 : 0.32 });
+    stageField(ctx, W, H, 'shift', { dark: dark() });
     T.draw(ctx, cur(), st, cfg);
-    night(ctx, 0.12);
     after();
     FX.draw(ctx, W, H);
     dots(ctx, st.results, st.i);

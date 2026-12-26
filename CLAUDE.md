@@ -144,6 +144,7 @@ not aspirational. The short version:
   the kit's parts and ONE end card for every game and shift. Colours live in the kit; a game's own CSS has no hex.
   A game's picture on Play is drawn by `tools/play-cards.mjs` from its look — run it again when a look changes;
   `test/play-pictures.mjs` reads the colour back out of every picture. No game counts answers "in a row".
+  A canvas game's scene is drawn on `stageField()` (the look's own field, comb and disc), never on the town's painting.
 - **A keepsake is kept, never given.** The first receipt is counted from the ledger
   (`sim.buyFromShop`); nothing on the Collection shelf arrives for showing up.
 

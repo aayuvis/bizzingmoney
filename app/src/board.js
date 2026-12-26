@@ -10,7 +10,7 @@ import { avatarSrc } from './avatars.js';
 import * as sim from './sim.js';
 import { R } from './runtime.js';
 import { plateFor } from './looks.js';
-import { fx as makeFx, still, rr, shadow, ease, plateCss } from './gamefx.js';
+import { fx as makeFx, still, rr, shadow, ease } from './gamefx.js';
 const BOARD_SKIN = { 'board-harbour': 'harbour', 'board-clock': 'clock', 'board-festival': 'festival' };
 
 const K = () => sim.kid(R.s);
@@ -582,7 +582,7 @@ export function mainStreet(opts = {}) {
         ${opts.hud ? opts.hud([chip(), p === g.players[0] ? 'your turn' : esc(p.name) + '’s turn'], { title: `Lap ${g.players[0].laps + 1} of ${MAX_LAPS}`, prog: [g.players[0].laps, MAX_LAPS, `Lap ${g.players[0].laps + 1} of ${MAX_LAPS}`], pill: g.players[0].cash, pillLabel: 'cash' })
           : `<div class="hud">${chip()}<span class="box">Lap ${g.players[0].laps + 1} / ${MAX_LAPS}</span><span class="grow"></span><button class="btn ghost sm" data-act="gquit">Leave</button></div>`}
         <div class="stage" style="padding:10px">
-          <div id="msBoard" class="msboard" style="background:${plateCss((K() || {}).world || 0, R.dark ? 0.34 : 0.26)}">
+          <div id="msBoard" class="msboard" style="background:var(--g2);border-radius:20px">
             ${board}${middle}<canvas id="msCanvas" class="mscv" aria-hidden="true"></canvas>
           </div>
           <p class="hint">Enter to roll, Y/N to buy. You win when what you own pays for what you spend — nobody has to go bankrupt.</p>

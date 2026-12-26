@@ -155,5 +155,24 @@ console.log('\nThe games\' one kit · gamekit.js\n' + '─'.repeat(56));
   AR.quitGame();
 }
 
+
+/* ── the canvas games' scenes are drawn in the look, never on the town's painting (owner, 26 Dec
+   2026: "redraw the canvas game scenes in the new look too") ── */
+{
+  const src = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+  const AR_S = src('arcade.js'), JG = src('jobgames.js'), BD = src('board.js');
+  const painted = [['arcade.js', AR_S], ['jobgames.js', JG], ['board.js', BD]].filter(([, t]) => /\bbackdrop\(|\bplate\(|\bplateCss\(/.test(t)).map(([n]) => n);
+  const fields = [/stageField\(ctx, W, H, 'cc'/.test(AR_S), /stageField\(ctx, W, H, 'cr'/.test(AR_S), /stageField\(ctx, W, H, 'shift'/.test(JG), /id="msBoard" class="msboard" style="background:var\(--g2\)/.test(BD)];
+  ok('the Climb, Change Rush, the shifts and Main Street draw their scene on the game\'s own field — none on the town\'s painting', !painted.length && fields.every(Boolean), JSON.stringify({ painted, fields }));
+  /* and the field IS the look: its ground is the game's lighter colour, day and dusk */
+  const KIT = await import('../src/gamekit.js');
+  const fillOf = (look, dark) => { const fills = []; let fs = '';
+    const ctx = new Proxy({}, { get: (o, k) => k === 'fillRect' ? () => fills.push(fs) : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'createPattern' ? () => null : typeof k === 'string' && k in o ? o[k] : () => {},
+      set: (o, k, v) => { if (k === 'fillStyle') fs = v; o[k] = v; return true; } });
+    KIT.stageField(ctx, 400, 300, look, { dark }); return fills[0]; };
+  const wrong = ['cc', 'cr', 'shift'].flatMap((l) => [[l, false], [l, true]]).filter(([l, d]) => fillOf(l, d) !== KIT.LOOKS[l][d ? 'dusk' : 'day'][1]).map(([l, d]) => `${l}:${d ? 'dusk' : 'day'}=${fillOf(l, d)}`);
+  ok('a canvas game\'s field is its own look\'s colour, day and dusk', !wrong.length, wrong.join(' '));
+}
+
 console.log('─'.repeat(56) + `\n${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

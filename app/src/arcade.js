@@ -17,7 +17,7 @@ import { mainStreet } from './board.js';
 import * as sim from './sim.js';
 import { R } from './runtime.js';
 import { pipPose, kidBadge } from './shell.js';
-import { fx as makeFx, countdown, plate, plateSrc, backdrop, rr, shadow, coin, crate, still, verdict } from './gamefx.js';
+import { fx as makeFx, countdown, rr, shadow, coin, crate, still, verdict } from './gamefx.js';
 import { saveBorrow, SB_TIERS, SB_GOALS } from './saveborrow.js';
 import { seasonFor, cupRows, bellaCup, cupScore, CUP_SERIES, CUP_WEEKS } from './cup.js';
 import './playstyle.js';   /* the Play games' styles load with the games, not on the first screen */
@@ -28,7 +28,7 @@ import { NEEDS, SS_EXAMPLES } from './smartsim.js';
 import { CC, CC_MAX, ccYear, ccBands, ccClose, ccScore } from './climbsim.js';
 import { trainStyle } from './trainstyle.js';
 import { tabName } from './tabs.js';
-import { LOOKS, lookOf, heroImg, heroSrc, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
+import { stageField, LOOKS, lookOf, heroImg, heroSrc, kitStyle, top, kbd, endCard as kitEnd, payPill, prog as kitProg } from './gamekit.js';
 
 import { GAMES, GAME_ACTS, COVER_ALIAS, GROUP } from './gamelist.js';
 
@@ -955,7 +955,7 @@ function compoundClimb(seed = 8821) {
     const dark = !!R.dark, ink = dark ? '#F4EEE4' : '#1C2A2E', t = look.clock;
     ctx.clearRect(0, 0, W, H);
     const done = fxl.begin(ctx);
-    backdrop(ctx, W, H, plate(K().world), { veil: dark ? 0.3 : 0.22, shift: still() ? 0 : Math.sin(t / 4200) * 6 });
+    stageField(ctx, W, H, 'cc', { dark });
     /* a pool of light behind the tower, and the floor it stands on */
     const glow = ctx.createRadialGradient(TX, PLINTH - 60, 10, TX, PLINTH - 60, 200);
     glow.addColorStop(0, dark ? 'rgba(255,214,120,.22)' : 'rgba(255,246,214,.55)'); glow.addColorStop(1, 'rgba(255,246,214,0)');
@@ -1602,7 +1602,7 @@ function changeRush(seed = playSeed()) {
     const dark = !!R.dark, t = look.clock;
     ctx.clearRect(0, 0, W, H);
     const done = fxl.begin(ctx);
-    backdrop(ctx, W, H, plate(0), { veil: dark ? 0.28 : 0.16, shift: still() ? 0 : Math.sin(t / 5000) * 5 });
+    stageField(ctx, W, H, 'cr', { dark });
     /* four lanes, four soft beams of light; yours is the bright one */
     const lw = W / LANES;
     ctx.save(); ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
@@ -1610,23 +1610,24 @@ function changeRush(seed = playSeed()) {
       const on = i === st.lane, x = i * lw, cx = x + lw / 2;
       /* a shaft of light, widening as it falls, brightest where it meets the ground */
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      const a = on ? (dark ? 0.26 : 0.62) : (dark ? 0.07 : 0.22);
-      g.addColorStop(0, `rgba(255,246,220,${a * 0.25})`); g.addColorStop(0.6, `rgba(255,238,190,${a * 0.6})`); g.addColorStop(1, `rgba(255,214,120,${a})`);
+      /* light, not paint: white on the game's colour, so the field stays the look's (gamekit.js) */
+      const a = on ? (dark ? 0.26 : 0.5) : (dark ? 0.07 : 0.12);
+      g.addColorStop(0, `rgba(255,255,255,${a * 0.25})`); g.addColorStop(0.6, `rgba(255,255,255,${a * 0.6})`); g.addColorStop(1, `rgba(255,250,236,${a})`);
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.moveTo(cx - lw * 0.3, 0); ctx.lineTo(cx + lw * 0.3, 0); ctx.lineTo(cx + lw * 0.46, H); ctx.lineTo(cx - lw * 0.46, H); ctx.closePath(); ctx.fill();
       if (on) {
         const pool = ctx.createRadialGradient(cx, H - 12, 4, cx, H - 12, lw * 0.6);
-        pool.addColorStop(0, dark ? 'rgba(255,214,120,.45)' : 'rgba(255,236,170,.9)'); pool.addColorStop(1, 'rgba(255,236,170,0)');
+        pool.addColorStop(0, dark ? 'rgba(255,214,120,.45)' : 'rgba(255,255,255,.75)'); pool.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(cx, H - 12, lw * 0.6, 18, 0, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
-    ctx.strokeStyle = dark ? 'rgba(244,238,228,.12)' : 'rgba(90,60,20,.16)'; ctx.lineWidth = 1; ctx.setLineDash([3, 7]);
+    ctx.strokeStyle = dark ? 'rgba(244,238,228,.12)' : 'rgba(20,22,26,.16)'; ctx.lineWidth = 1; ctx.setLineDash([3, 7]);
     for (let i = 1; i < LANES; i++) { ctx.beginPath(); ctx.moveTo(i * lw, 46); ctx.lineTo(i * lw, H - 50); ctx.stroke(); }
     ctx.setLineDash([]);
     /* the ground the purse sits on */
     const gr = ctx.createLinearGradient(0, H - 46, 0, H);
-    gr.addColorStop(0, 'rgba(60,36,12,0)'); gr.addColorStop(1, dark ? 'rgba(8,10,20,.55)' : 'rgba(60,36,12,.3)');
+    gr.addColorStop(0, 'rgba(20,22,26,0)'); gr.addColorStop(1, dark ? 'rgba(8,10,20,.55)' : 'rgba(20,22,26,.18)');
     ctx.fillStyle = gr; ctx.fillRect(0, H - 46, W, 46);
     /* the falling coins, each with a faint streak behind it */
     st.drops.forEach((d, i) => {

@@ -287,3 +287,43 @@ export function stageOn(on) {
   if (typeof document === 'undefined' || !document.documentElement) return;
   document.documentElement.classList.toggle('gk-on', !!on);
 }
+
+/* ── THE FIELD: a canvas game's scene in the look ───────────────────────────────────────────
+   Change Rush, the Climb, the shifts: the canvas is a block on the stage (radius 20) in the
+   game's lighter colour, the honeycomb tone on tone and a lighter disc behind the middle —
+   the stage's own three parts, never the town's painting (that is the town's, not the game's).
+   The comb is drawn as lines, not a picture (FAMILY-STANDARD §11). */
+const TILE = {};
+function combTile(dark) {
+  const k = dark ? 'd' : 'l';
+  if (TILE[k] !== undefined) return TILE[k];
+  if (typeof document === 'undefined') return (TILE[k] = null);
+  const s = 18, w = Math.round(Math.sqrt(3) * s), h = 3 * s, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  if (!x) return (TILE[k] = null);
+  x.strokeStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.26)'; x.lineWidth = 2; x.beginPath();
+  x.moveTo(0, s / 2); x.lineTo(w / 2, 0); x.lineTo(w, s / 2);
+  x.moveTo(0, s / 2); x.lineTo(0, 1.5 * s); x.lineTo(w / 2, 2 * s); x.lineTo(w, 1.5 * s);
+  x.moveTo(w / 2, 2 * s); x.lineTo(w / 2, 3 * s);
+  x.stroke();
+  return (TILE[k] = c);
+}
+export function fieldColours(look, dark = false) {
+  const L = LOOKS[lookOf(look)] || LOOKS.sc;
+  return dark ? L.dusk : L.day;
+}
+export function stageField(ctx, W, H, look, { dark = false, r = 20 } = {}) {
+  const [, g2] = fieldColours(look, dark), k = Math.min(r, W / 2, H / 2);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(k, 0); ctx.arcTo(W, 0, W, H, k); ctx.arcTo(W, H, 0, H, k); ctx.arcTo(0, H, 0, 0, k); ctx.arcTo(0, 0, W, 0, k); ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+  const t = combTile(dark), p = t && ctx.createPattern ? ctx.createPattern(t, 'repeat') : null;
+  if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, W, H); }
+  const disc = ctx.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.5, Math.min(W, H) * 0.5);
+  disc.addColorStop(0, dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.28)'); disc.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = disc; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
