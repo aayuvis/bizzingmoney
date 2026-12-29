@@ -148,6 +148,8 @@ not aspirational. The short version:
   Its painted backdrop (`stageField({ scene })`) and props (`drawSprite()`) are files in `public/games/`, drawn by an AI
   image model from the briefs in `tools/gemini-art.py` (key and model from the environment only); every number, word and
   piece of gameplay stays drawn in code on top, and the field stands in until a picture loads (`test/gamekit.mjs`).
+  The counter shift's six painted customers are people, kept by the owner's decision (29 Dec 2026): ordinary and
+  various, mixed ages and skin tones, no religious or caste marker, nobody a type — hold any new person to the same.
 - **A keepsake is kept, never given.** The first receipt is counted from the ledger
   (`sim.buyFromShop`); nothing on the Collection shelf arrives for showing up.
 
